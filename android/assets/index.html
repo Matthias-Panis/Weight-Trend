@@ -70,6 +70,8 @@ button.tile{display:block;width:100%;border:0;font:inherit;text-align:left;color
 .tile > span.wrap{white-space:normal;line-height:1.35}
 /* progress to your goal, inside the Goal tile */
 .gb{display:block;height:6px;margin:3px 0 7px;border-radius:3px;background:var(--soft);overflow:hidden}
+.gb.range{position:relative;overflow:visible;background:linear-gradient(90deg,var(--soft) 25%,color-mix(in srgb,var(--ok) 40%,transparent) 25% 75%,var(--soft) 75%)}
+.gb.range i{position:absolute;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--ink);box-shadow:0 0 0 2px var(--card);transition:left .4s cubic-bezier(.2,.8,.2,1)}
 .gb i{display:block;height:100%;width:0;border-radius:3px;background:var(--tealtx);transition:width .4s cubic-bezier(.2,.8,.2,1)}
 
 /* Cards */
@@ -392,7 +394,7 @@ body.kb #tabbar{display:none} /* the keyboard is open: give the field the room *
   <section id="predEmpty" hidden><p class="note">Add a few weeks of weigh-ins to see predictions.</p></section>
   <div id="predBody">
     <section>
-      <h2>When you reach your goal</h2>
+      <h2 id="predGoalH">When you reach your goal</h2>
       <div id="predGoal"></div>
     </section>
     <section>
@@ -403,14 +405,19 @@ body.kb #tabbar{display:none} /* the keyboard is open: give the field the room *
     </section>
     <section class="set">
       <h2>Goal planner</h2>
-      <div class="sl"><label for="whatIfGoal">Goal weight <span class="vf"><input id="whatIfGoal" type="text" inputmode="decimal" autocomplete="off" placeholder="none"><span>kg</span></span></label></div>
+      <div class="chips" id="planMode" role="group" aria-label="Plan"><button data-m="cut" type="button">Cut</button><button data-m="maintain" type="button">Maintain</button><button data-m="bulk" type="button">Bulk</button></div>
+      <div class="sl"><label for="whatIfGoal"><span id="whatIfGoalL">Goal weight</span> <span class="vf"><input id="whatIfGoal" type="text" inputmode="decimal" autocomplete="off" placeholder="none"><span>kg</span></span></label></div>
+      <div class="sl" id="marginRow" hidden><label for="marginN">Margin <span class="vf"><input id="marginN" type="text" inputmode="decimal" autocomplete="off" aria-label="Margin in kg"><span>± kg</span></span></label></div>
+      <p class="note" id="maintainNote" hidden>Your target with a margin: as long as your trend stays inside it, you are maintaining. <button class="link" id="useWeight" type="button">Use my current weight</button></p>
+      <div class="set" id="planCtl">
       <p class="note">Pace and kcal are the same plan: move one and the other follows. Your plan is kept. <button class="link" id="whatIfNow" type="button">Use my current pace</button></p>
       <div class="sl"><label for="whatIf">Pace <b id="whatIfV" hidden></b><span class="vf"><input id="whatIfN" type="text" inputmode="decimal" autocomplete="off" aria-label="Pace in kg per week"><span>kg/week</span></span></label><input type="range" id="whatIf" min="-1.5" max="1" step="0.01"></div>
       <div class="sl"><label for="whatIfKcal">Per day <b id="whatIfKcalV" hidden></b><span class="vf"><input id="whatIfKcalN" type="text" inputmode="decimal" autocomplete="off" aria-label="Kcal per day"><span>kcal</span></span></label><input type="range" id="whatIfKcal" min="-1650" max="1100" step="10"></div>
       <p class="zone" id="whatIfZone"><i></i><span><b id="whatIfZoneT"></b> <span id="whatIfZoneD"></span></span></p>
       <div class="sl"><label for="whatIfStick">Adherence <b id="whatIfStickV" hidden></b><span class="vf"><input id="whatIfStickN" type="text" inputmode="decimal" autocomplete="off" aria-label="Adherence in percent"><span>%</span></span></label><input type="range" id="whatIfStick" min="50" max="100" step="5"></div>
+      </div>
       <svg id="whatIfChart" role="img" aria-label="Your weight if you follow this plan"></svg>
-      <div class="wiKey"><span><i class="k1"></i>On plan</span><span><i class="k2"></i>Adherence <b id="whatIfStickK"></b></span></div>
+      <div class="wiKey" id="wiKey"><span><i class="k1"></i>On plan</span><span><i class="k2"></i>Adherence <b id="whatIfStickK"></b></span></div>
       <p class="wiMiss" id="whatIfResult" hidden></p>
       <p class="note" id="whatIfText"></p>
     </section>
@@ -647,19 +654,20 @@ function renderHeader(res, data, p) {
     return;
   }
   $("big").innerHTML = `${nf(last.trend)}<span>kg</span>`;
-  renderWeekChange(pts, last, settings.goal);
+  renderWeekChange(pts, last, maintaining() ? null : settings.goal);
   renderWeightInfo(last);
   headerNote("");
   renderPace(pts, last);
   renderEnergy(pts, last);
   const at = last.time + 30 * DAY;
   renderIn30(settings.method === "kalman" ? forecast(data, at, { params: p }) : forecastFromResult(res, at), pts);
-  const goal = settings.goal;
-  const days = goal ? daysToGoal(res, goal) : null;
-  if (goal) renderGoalDate(goal, days === null ? null : last.time + days * DAY, last);
+  const goal = settings.goal, maint = maintaining();
+  const days = goal && !maint ? daysToGoal(res, goal) : null;
+  if (maint) renderTargetTile(last);
+  else if (goal) renderGoalDate(goal, days === null ? null : last.time + days * DAY, last);
   else renderNoGoal();
-  const why = goal && days === null ? renderGoalWhyNoDate(goal, last) : "";
-  renderGoalBar(pts, last, goal);
+  const why = goal && !maint && days === null ? renderGoalWhyNoDate(goal, last) : "";
+  if (!maint) renderGoalBar(pts, last, goal);
   if (why) $("fcSub").textContent += ` · ${why}`;
 }
 function headerNote(text) { $("hNote").textContent = text; $("hNote").hidden = !text; }
@@ -692,6 +700,12 @@ function renderPace(pts, last) {
 function renderPaceMeaning(enough, last) {
   const plan = settings.plan && Number.isFinite(settings.plan.pace) ? settings.plan.pace : null;
   if (!enough) { $("hZone").textContent = "A few more weigh-ins"; $("hZone").style.removeProperty("--zc"); return; }
+  if (maintaining()) { // maintaining: only whether you hold steady or drift
+    const p = last.slopePerWeek, steady = Math.abs(p) < 0.1;
+    $("hZone").textContent = steady ? "Steady" : p > 0 ? "Drifting up" : "Drifting down";
+    $("hZone").style.setProperty("--zc", steady ? "var(--ok)" : "var(--warn)");
+    return;
+  }
   const pace = last.slopePerWeek, z = zoneFor(pace / last.trend * 100);
   const word = { "Recommended for cutting.": "Recommended", "Slow cut.": "Slow cut", "Maintenance.": "Maintenance", "Lean bulk.": "Lean bulk",
     "Fast bulk.": "Fast bulk", "Aggressive.": "Aggressive", "Too fast.": "Too fast" }[z.title] || z.title;
@@ -704,6 +718,56 @@ function renderPaceMeaning(enough, last) {
   $("hZone").innerHTML = vs ? `${esc(word)}<br>${esc(vs)}` : esc(word);
   $("hZone").style.setProperty("--zc", z.cls === "slow" ? "var(--tealtx)" : `var(--${z.cls})`);
 }
+/**
+ * Cut, Maintain or Bulk, as chosen in the Goal planner. Before that: from the plan's pace, or from
+ * whether the goal is below or above your trend.
+ */
+function planMode() {
+  if (settings.planMode) return settings.planMode;
+  const p = settings.plan && settings.plan.pace;
+  if (Number.isFinite(p)) return Math.abs(p) < 0.01 ? "maintain" : p < 0 ? "cut" : "bulk";
+  const pts = typeof lastRes !== "undefined" && lastRes ? lastRes.points : [];
+  return settings.goal && pts.length && settings.goal > pts[pts.length - 1].trend ? "bulk" : "cut";
+}
+/** Maintaining: the goal is a target weight with a margin instead of something to reach. */
+const maintaining = () => planMode() === "maintain" && !!settings.goal;
+const margin = () => settings.margin || 1.5;
+/** How far a weight is from the target, and whether that is inside the margin. */
+function targetGap(w) { const d = w - settings.goal; return { d, inside: Math.abs(d) <= margin() + 1e-9 }; }
+
+/** "Your trend is 0,4 kg above your target of 85,0 kg, within your ± 1,5 kg." */
+function targetSentence(last) {
+  const { d, inside } = targetGap(last.trend), m = margin(), t = nf(settings.goal);
+  if (Math.abs(d) < 0.05) return `Your trend is right on your target of ${t} kg.`;
+  const where = `${nf(Math.abs(d))} kg ${d > 0 ? "above" : "below"} your target of ${t} kg`;
+  return inside ? `Your trend is ${where}, within your range of ± ${nf(m)} kg.` : `Your trend is ${where}: ${nf(Math.abs(d) - m)} kg outside your range of ± ${nf(m)} kg.`;
+}
+/** Where the current drift takes you: out of the range, back into it, or nowhere. */
+function driftSentence(last) {
+  const pace = last.slopePerWeek, { d, inside } = targetGap(last.trend), m = margin();
+  const at = `At your current pace (${signedMinus(pace, 2)} kg a week)`;
+  if (Math.abs(pace) < 0.02) return `${at} you stay where you are.`;
+  if (inside) {
+    const days = (pace > 0 ? m - d : m + d) / Math.abs(pace / 7);
+    return days > 365 ? `${at} you stay in range for more than a year.` : `${at} you would leave your range in ${aboutTime(days)}.`;
+  }
+  if (Math.sign(-d) !== Math.sign(pace)) return `${at} you drift further away from it.`;
+  return `${at} you are back in range in ${aboutTime((Math.abs(d) - m) / Math.abs(pace / 7))}.`;
+}
+/** Goal tile when maintaining: how far the trend is from the target, on a bar with the range in the middle. */
+function renderTargetTile(last) {
+  const { d, inside } = targetGap(last.trend), m = margin();
+  $("fcL").textContent = `Target ${nf(settings.goal)} kg`;
+  $("fc").style.fontSize = ""; $("fc").title = "";
+  $("fc").innerHTML = Math.abs(d) < 0.05 ? "On target" : `${signedMinus(d, 1)}<small class="u"> kg</small>`;
+  const pos = Math.max(0, Math.min(1, (d + 2 * m) / (4 * m))); // the bar spans ± 2 margins: the middle half is your range
+  $("gb").hidden = false; $("gb").classList.add("range");
+  $("gb").setAttribute("aria-label", "Where your trend is in your range");
+  $("gb").setAttribute("aria-valuenow", String(Math.round(pos * 100)));
+  $("gbFill").style.width = ""; $("gbFill").style.left = `${pos * 100}%`;
+  $("fcSub").textContent = inside ? `within ± ${nf(m)} kg` : `${nf(Math.abs(d) - m)} kg ${d > 0 ? "above" : "below"} range`;
+}
+
 /** Goal tile: the date at this pace and how far to go. */
 function renderGoalDate(goal, ms, last) {
   $("fcL").textContent = `Goal ${nf(goal)} kg`;
@@ -747,7 +811,7 @@ function renderEnergy(pts, last) {
 function renderIn30(f, pts) {
   if (pts.length < 3 || !f) { $("h30").textContent = "–"; $("h30S").textContent = "A few more weigh-ins"; return; }
   $("h30").innerHTML = `${nf(f.trend)}<small class="u"> kg</small>`;
-  $("h30S").textContent = "if this pace holds";
+  $("h30S").textContent = !maintaining() ? "if this pace holds" : targetGap(f.trend).inside ? "still in your range" : "outside your range";
 }
 
 /** Goal tile without a goal: an invitation to plan one. */
@@ -778,6 +842,7 @@ function toggleWeightInfo() {
 
 /** The bar and line under the goal date: how far you are from where you started, and what is left. */
 function renderGoalBar(pts, last, goal) {
+  $("gb").classList.remove("range"); $("gbFill").style.left = ""; $("gb").setAttribute("aria-label", "Progress to your goal");
   const start = pts[0].trend, total = goal - start;
   const show = !!goal && Math.abs(total) >= 0.5;
   $("gb").hidden = !show;
@@ -826,7 +891,7 @@ function legendFacts(pts, t0, t1, g, typical, weekly) {
     unsure: pieces.some((piece) => piece.level < 3),
     gaps: pieces.some((piece) => piece.gap),
     compare: !!compareRes && settings.compare ? methodInfo(settings.compare).name : "",
-    goal: !!(settings.goal && settings.goal >= g.lo && settings.goal <= g.hi),
+    goal: !!(settings.goal && settings.goal + (maintaining() ? margin() : 0) >= g.lo && settings.goal - (maintaining() ? margin() : 0) <= g.hi),
   };
 }
 
@@ -879,6 +944,7 @@ const SWATCH = {
   certainty: `<path d="M1 5 Q14 2 27 3 V14 Q14 15 1 12 Z" style="fill:var(--tealtx)" opacity=".25"/><path d="M1 9 Q14 8 27 9" fill="none" stroke="var(--tealtx)" stroke-width="2"/>`,
   compare: `<path d="M2 9 H26" stroke="var(--mute)" stroke-width="2" stroke-dasharray="5 4"/>`,
   goal: `<path d="M2 8 H26" stroke="var(--claret)" stroke-dasharray="4 4"/>`,
+  target: `<rect x="1" y="3" width="26" height="10" rx="2" style="fill:var(--ok)" opacity=".22"/><path d="M2 8 H26" stroke="var(--ok)" stroke-dasharray="4 4"/>`,
 };
 
 let legendOpen = ""; // the chip whose explanation is shown
@@ -905,7 +971,8 @@ function renderLegend(f) {
     f.gaps ? legendItem("gap", "Dotted", "no weigh-ins for over 4 days.") : "",
     f.outliers && f.dots ? legendItem("outlier", "Outlier", "a weigh-in so far off that it is left out of the trend.") : "",
     f.compare ? legendItem("compare", "Compare", `the trend by ${f.compare}, to compare with yours.`) : "",
-    f.goal ? legendItem("goal", "Goal", "the weight you set as your goal.", `${nf(settings.goal)} kg`) : "",
+    f.goal ? (maintaining() ? legendItem("target", "Target", "the weight you maintain, with your margin around it.", `${nf(settings.goal)} ± ${nf(margin())} kg`)
+      : legendItem("goal", "Goal", "the weight you set as your goal.", `${nf(settings.goal)} kg`)) : "",
   ].join("");
   if (!legendText[legendOpen]) legendOpen = "";
   showLegendTip();
@@ -987,7 +1054,7 @@ function renderChanges(res) {
       if (from === null) break; // not enough history for this period, nor for longer ones
       const diff = last.trend - from;
       const dir = Math.abs(diff) < 0.1 ? "flat" : diff < 0 ? "down" : "up";
-      const towardGoal = settings.goal && dir !== "flat" && Math.sign(settings.goal - from) === Math.sign(diff);
+      const towardGoal = settings.goal && !maintaining() && dir !== "flat" && Math.sign(settings.goal - from) === Math.sign(diff);
       const word = { down: "Down", up: "Up", flat: "Steady" }[dir];
       rows.push(`<div role="row"><span class="per" role="cell">${days} days</span><span class="spark" role="cell">${sparkline(pts, t0, last.time, from)}</span>`
         + `<span class="kg" role="cell">${kgSigned(diff)}</span><span class="dir${towardGoal ? " good" : ""}" role="cell">${DIR_ICON[dir]}${word}</span></div>`);
@@ -1027,7 +1094,10 @@ function zoomedWindow(all, w) {
 function weightRange(pts, withGoal = true) {
   let lo = Infinity, hi = -Infinity;
   for (const p of pts) { if (!p.outlier) { lo = Math.min(lo, p.weight, p.trend - 2 * p.trendSd); hi = Math.max(hi, p.weight, p.trend + 2 * p.trendSd); } }
-  if (withGoal && settings.goal && settings.goal > lo - 3 && settings.goal < hi + 3) { lo = Math.min(lo, settings.goal); hi = Math.max(hi, settings.goal); }
+  if (withGoal && settings.goal && settings.goal > lo - 3 && settings.goal < hi + 3) {
+    const m = maintaining() ? margin() : 0; // maintaining: the whole range in view
+    lo = Math.min(lo, settings.goal - m); hi = Math.max(hi, settings.goal + m);
+  }
   lo = Math.floor(lo - 0.3); hi = Math.ceil(hi + 0.3); if (hi - lo < 2) { hi += 1; lo -= 1; }
   return { lo, hi };
 }
@@ -1075,6 +1145,12 @@ function xLabels(g) {
 
 function goalLine(g) {
   const goal = settings.goal;
+  if (goal && maintaining()) { // the target as a band: its margin
+    const m = margin(); if (goal + m < g.lo || goal - m > g.hi) return "";
+    const y1 = g.y(Math.min(goal + m, g.hi)), y2 = g.y(Math.max(goal - m, g.lo));
+    return `<rect x="${g.L}" y="${y1}" width="${g.W - g.R - g.L}" height="${y2 - y1}" style="fill:var(--ok)" opacity=".1"/>`
+      + (goal >= g.lo && goal <= g.hi ? `<line x1="${g.L}" x2="${g.W - g.R}" y1="${g.y(goal)}" y2="${g.y(goal)}" stroke="var(--ok)" stroke-opacity=".55" stroke-dasharray="4 4"/>` : "");
+  }
   if (!(goal && goal >= g.lo && goal <= g.hi)) return "";
   return `<line x1="${g.L}" x2="${g.W - g.R}" y1="${g.y(goal)}" y2="${g.y(goal)}" stroke="var(--claret)" stroke-dasharray="4 4"/>`;
 }
@@ -1480,6 +1556,7 @@ function daysAtPace(last, goal, perWeek) {
 
 /** "about 9 weeks" or "about 15 months": the time until the goal, in words. */
 function aboutTime(days) {
+  if (days < 7) return "less than a week";
   const w = Math.round(days / 7);
   if (w <= 16) return `about ${w} ${w === 1 ? "week" : "weeks"}`;
   const m = Math.round(days / 30.4);
@@ -1493,7 +1570,12 @@ const monthYear = (ms) => new Date(ms).toLocaleDateString(undefined, { month: "l
  */
 function goalPrediction(last) {
   const goal = settings.goal;
+  $("predGoalH").textContent = maintaining() ? "Staying on target" : "When you reach your goal";
   if (!goal) return `<p class="note">Set a goal weight in the Goal planner below to see when you will reach it.</p>`;
+  if (maintaining()) {
+    const { d } = targetGap(last.trend);
+    return `<div class="big2">${Math.abs(d) < 0.05 ? "On target" : `${signedMinus(d, 1)} kg`}</div><p class="note">${targetSentence(last)} ${driftSentence(last)}</p>`;
+  }
   const pace = last.slopePerWeek, sd = last.slopeSdPerWeek;
   const days = daysAtPace(last, goal, pace);
   const away = `${nf(goal)} kg is ${nf(Math.abs(goal - last.trend))} kg away.`;
@@ -1582,6 +1664,12 @@ function renderZone(last, pace) {
 }
 
 function renderWhatIf(last) {
+  const mode = planMode(), maint = mode === "maintain";
+  for (const b of $("planMode").children) b.classList.toggle("on", b.dataset.m === mode);
+  $("planCtl").hidden = maint; $("wiKey").hidden = maint;
+  $("marginRow").hidden = !maint; $("maintainNote").hidden = !maint;
+  $("whatIfGoalL").textContent = maint ? "Target weight" : "Goal weight";
+  if (maint) { renderMaintainPlan(last); return; }
   const pace = whatIfPace, real = pace * whatIfStick / 100;
   renderZone(last, pace);
   $("whatIf").value = pace; paintRange($("whatIf"));
@@ -1620,6 +1708,18 @@ function renderWhatIf(last) {
   drawWhatIfChart(last, pace, real);
 }
 
+/** The Goal planner when maintaining: the target, its margin, and where your trend is. */
+function renderMaintainPlan(last) {
+  const keep = (id, text) => { if (document.activeElement !== $(id)) $(id).value = text; };
+  keep("whatIfGoal", settings.goal ? nf(settings.goal) : ""); keep("marginN", nf(margin()));
+  $("whatIfResult").innerHTML = settings.goal ? esc(targetSentence(last)) : "";
+  $("whatIfResult").hidden = !settings.goal;
+  $("whatIfText").textContent = settings.goal
+    ? "Your weight swings from day to day, so maintaining is a range, not one number: a margin of 1 to 2 kg is usual. The home page shows how far your trend is from your target and whether it drifts."
+    : "Type the weight you want to stay at, or use your current weight.";
+  drawWhatIfChart(last, 0, 0);
+}
+
 /** The plan as a chart: the trend so far, then the plan (dashed) and a band down to how well you stick to it. */
 function drawWhatIfChart(last, pace, real) {
   const svg = $("whatIfChart"), W = svg.clientWidth, H = svg.clientHeight;
@@ -1627,7 +1727,7 @@ function drawWhatIfChart(last, pace, real) {
   const goal = settings.goal;
   // end just after the later goal date, so the plan fills the chart instead of a flat tail
   let days = 84;
-  if (goal) {
+  if (goal && !maintaining()) {
     const d = planDaysToGoal(last, real) ?? planDaysToGoal(last, pace);
     days = d !== null ? Math.max(14, Math.ceil(d * 1.04) + 2) : 365; // not reached: a year, to show it level off
   }
@@ -1644,10 +1744,10 @@ function drawWhatIfChart(last, pace, real) {
   for (const [, v] of plan.concat(stick)) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
   // the goal always in view (unless far off), and at least 4 kg of scale: a flat plan
   // shouldn't blow a small wobble in your trend up into a peak
-  if (goal && goal > lo - 15 && goal < hi + 15) { lo = Math.min(lo, goal); hi = Math.max(hi, goal); }
+  if (goal && goal > lo - 15 && goal < hi + 15) { const m = maintaining() ? margin() : 0; lo = Math.min(lo, goal - m); hi = Math.max(hi, goal + m); }
   const pad = Math.max(0.15, (hi - lo) * 0.06); lo -= pad; hi += pad;
   const MIN_SPAN = 4; if (hi - lo < MIN_SPAN) { const m = (hi + lo) / 2; lo = m - MIN_SPAN / 2; hi = m + MIN_SPAN / 2; }
-  const DATES = goal ? 34 : 0; // room under the chart for the goal dates
+  const DATES = goal && !maintaining() ? 34 : 0; // room under the chart for the goal dates
   const g = chartGeometry(W, H - DATES, t0, t1, lo, hi);
   const pt = ([t, v]) => `${g.x(t)},${g.y(v)}`;
   const area = plan.map(pt).concat(stick.slice().reverse().map(pt));
@@ -2282,6 +2382,24 @@ function syncChips() { for (const b of $("chips").children) b.classList.toggle("
 function setGoal() { const g = num($("goal").value); settings.goal = validWeight(g) ? g : null; syncGoalFields(); commit(); }
 /** The goal from the Goal planner's field; the same goal as in Trend settings. */
 function setPlannerGoal() { const g = num($("whatIfGoal").value); settings.goal = validWeight(g) ? g : null; syncGoalFields(); commit(); }
+/** Cut, Maintain or Bulk in the Goal planner. Maintain: the plan is 0 and the goal becomes a target. */
+function setPlanMode(m) {
+  settings.planMode = m;
+  const pts = lastRes.points, last = pts[pts.length - 1];
+  if (m === "maintain") { whatIfPace = 0; if (!settings.goal && last) settings.goal = Math.round(last.trend * 10) / 10; }
+  else if (m === "cut" && !(whatIfPace < 0)) whatIfPace = -0.5;
+  else if (m === "bulk" && !(whatIfPace > 0)) whatIfPace = 0.25;
+  savePlan(); syncGoalFields(); commit();
+}
+function setMargin() {
+  const v = num($("marginN").value);
+  if (Number.isFinite(v) && v > 0) settings.margin = Math.round(Math.max(0.3, Math.min(5, v)) * 10) / 10;
+  $("marginN").value = nf(margin()); commit();
+}
+function useCurrentWeight() {
+  const pts = lastRes.points; if (!pts.length) return;
+  settings.goal = Math.round(pts[pts.length - 1].trend * 10) / 10; syncGoalFields(); commit();
+}
 function syncGoalFields() { const t = settings.goal ? nf(settings.goal) : ""; $("goal").value = t; $("whatIfGoal").value = t; }
 
 /**
@@ -2351,6 +2469,10 @@ function bindEvents() {
   $("whatIfKcal").addEventListener("input", onWhatIfKcal);
   $("whatIfStick").addEventListener("input", onWhatIfStick);
   $("whatIfNow").addEventListener("click", useCurrentPace);
+  $("planMode").addEventListener("click", (e) => { const b = e.target.closest("button[data-m]"); if (b) setPlanMode(b.dataset.m); });
+  $("marginN").addEventListener("change", setMargin);
+  $("marginN").addEventListener("keydown", (e) => { if (e.key === "Enter") $("marginN").blur(); });
+  $("useWeight").addEventListener("click", useCurrentWeight);
   for (const id of ["whatIfN", "whatIfKcalN", "whatIfStickN"]) {
     $(id).addEventListener("input", () => onTyped(id));
     // on leaving the field, show the value as the planner uses it (rounded, kept within limits)
