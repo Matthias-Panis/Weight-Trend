@@ -363,6 +363,7 @@ details.adv > * + *{margin-top:12px}
     </section>
     <section class="set">
       <h2>Goal planner</h2>
+      <div class="sl"><label for="whatIfGoal">Goal weight <span class="vf"><input id="whatIfGoal" type="text" inputmode="decimal" autocomplete="off" placeholder="none"><span>kg</span></span></label></div>
       <p class="note">Pace and kcal are the same plan: move one and the other follows. Your plan is kept. <button class="link" id="whatIfNow" type="button">Use my current pace</button></p>
       <div class="sl"><label for="whatIf">Pace <b id="whatIfV" hidden></b><span class="vf"><input id="whatIfN" type="text" inputmode="decimal" autocomplete="off" aria-label="Pace in kg per week"><span>kg/week</span></span></label><input type="range" id="whatIf" min="-1.5" max="1" step="0.01"></div>
       <div class="sl"><label for="whatIfKcal">Per day <b id="whatIfKcalV" hidden></b><span class="vf"><input id="whatIfKcalN" type="text" inputmode="decimal" autocomplete="off" aria-label="Kcal per day"><span>kcal</span></span></label><input type="range" id="whatIfKcal" min="-1650" max="1100" step="10"></div>
@@ -390,6 +391,7 @@ details.adv > * + *{margin-top:12px}
       <select id="bandSel"><option value="noise">Noise range</option><option value="certainty">Certainty (95%)</option></select>
       <p class="note">Noise range: where your weigh-ins fall. Certainty: where your real weight is.</p>
     </div>
+    <label class="chk"><input id="showDots" type="checkbox"><span>Show weigh-ins in the chart<small class="note" style="display:block;margin:2px 0 0">Off: only the trend, calmer to read. The weigh-ins are always in the Weigh-ins tab.</small></span></label>
     <div id="modeRow"><label for="mode">Trend line</label>
       <select id="mode"><option value="smooth">Smoothed in hindsight</option><option value="filter">Live (as on the day)</option></select>
     </div>
@@ -686,11 +688,11 @@ function drawChart(res) {
   const all = res.points;
   if (!all.length || !W) { svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle">Your chart appears after your first weigh-in</text>`; return; }
   const win = chartWindow(all);
-  const { html, g, weekly } = chartMarkup(all, win, W, H, {});
+  const { html, g, weekly } = chartMarkup(all, win, W, H, { dots: !!settings.showDots });
   svg.innerHTML = html;
   const { pts, t0, t1 } = win;
   renderRangeStats(pts, t0, t1);
-  renderLegend(legendFacts(pts, t0, t1, g, typicalSd(all), weekly));
+  renderLegend({ ...legendFacts(pts, t0, t1, g, typicalSd(all), weekly), dots: !!settings.showDots });
 }
 
 /** What is on screen, so the legend only explains what you can see. */
@@ -772,12 +774,12 @@ function renderLegend(f) {
   $("legend").innerHTML = [
     legendItem("line", "Trend", "your weight without the daily noise."),
     legendItem("now", "Now", "your trend today. Hollow when it is not certain yet."),
-    f.weekly ? legendItem("dot", "Week avg", "the average of your weigh-ins per week. Zoom in to see each one.")
+    !f.dots ? "" : f.weekly ? legendItem("dot", "Week avg", "the average of your weigh-ins per week. Zoom in to see each one.")
       : legendItem("dot", "Weigh-ins", "what the scale said."),
     band,
     f.unsure ? legendItem("unsure", "Data quality", "the line is fainter where you weighed in less often (fewer than 5 times in that week) or the trend is less certain. The fainter, the less you can rely on it.") : "",
     f.gaps ? legendItem("gap", "Dotted", "no weigh-ins for over 4 days.") : "",
-    f.outliers ? legendItem("outlier", "Outlier", "a weigh-in so far off that it is left out of the trend.") : "",
+    f.outliers && f.dots ? legendItem("outlier", "Outlier", "a weigh-in so far off that it is left out of the trend.") : "",
     f.compare ? legendItem("compare", "Compare", `the trend by ${f.compare}, to compare with yours.`) : "",
     f.goal ? legendItem("goal", "Goal", "the weight you set as your goal.", `${nf(settings.goal)} kg`) : "",
   ].join("");
@@ -1242,6 +1244,7 @@ function renderTrendSettings(p) {
   $("auto").checked = settings.auto;
   $("mode").value = settings.mode;
   $("bandSel").value = settings.band;
+  $("showDots").checked = !!settings.showDots;
   renderMethodControls();
 }
 
@@ -1338,7 +1341,7 @@ function daysAtPace(last, goal, perWeek) {
 /** The goal date at the current pace, with the range that follows from the pace's uncertainty. */
 function goalPrediction(last) {
   const goal = settings.goal;
-  if (!goal) return `<p class="note">Set a goal weight in Trend settings to see when you will reach it.</p>`;
+  if (!goal) return `<p class="note">Set a goal weight in the Goal planner below to see when you will reach it.</p>`;
   const pace = last.slopePerWeek, sd = last.slopeSdPerWeek;
   const days = daysAtPace(last, goal, pace);
   const togo = `${nf(Math.abs(goal - last.trend))} kg to go to ${nf(goal)} kg.`;
@@ -1445,6 +1448,7 @@ function renderWhatIf(last) {
   $("whatIfStickV").textContent = `${whatIfStick}%`;
   $("whatIfStickK").textContent = `${whatIfStick}%`;
   const fill = (id, text) => { if (document.activeElement !== $(id)) $(id).value = text; };
+  fill("whatIfGoal", settings.goal ? nf(settings.goal) : "");
   fill("whatIfN", signed(pace)); fill("whatIfKcalN", kcalSigned(pace).replace(" kcal", "")); fill("whatIfStickN", String(whatIfStick));
   // the goal dates are under the chart; here only what the chart cannot show
   const lines = [], real100 = whatIfStick === 100;
@@ -1465,7 +1469,7 @@ function renderWhatIf(last) {
   $("whatIfResult").hidden = !lines.length;
   $("whatIfText").textContent = (whatIfStick === 100 ? "Adherence: how well you stick to the plan. At 100% you follow it exactly. "
     : `Adherence: how well you stick to the plan. At ${whatIfStick}% only ${whatIfStick}% of the planned ${pace < 0 ? "deficit" : "surplus"} really happens: ${kcalSigned(real)} a day. `)
-    + `The pace is where you start: a ${pace < 0 ? "lighter" : "heavier"} body burns ${pace < 0 ? "less" : "more"} (about ${BURN_PER_KG} kcal a day per kilo), so the same eating ${pace < 0 ? "loses" : "gains"} slower over time and levels off. The band shows everything between your adherence and following the plan exactly.${settings.goal ? "" : " Set a goal weight in Trend settings to see the date you reach it."}`;
+    + `The pace is where you start: a ${pace < 0 ? "lighter" : "heavier"} body burns ${pace < 0 ? "less" : "more"} (about ${BURN_PER_KG} kcal a day per kilo), so the same eating ${pace < 0 ? "loses" : "gains"} slower over time and levels off. The band shows everything between your adherence and following the plan exactly.${settings.goal ? "" : " Type a goal weight above to see the date you reach it."}`;
   drawWhatIfChart(last, pace, real);
   savePlan();
 }
@@ -2073,7 +2077,10 @@ function selectRange(e) {
 }
 function syncChips() { for (const b of $("chips").children) b.classList.toggle("on", !view && +b.dataset.d === settings.range); }
 
-function setGoal() { const g = num($("goal").value); settings.goal = validWeight(g) ? g : null; commit(); }
+function setGoal() { const g = num($("goal").value); settings.goal = validWeight(g) ? g : null; syncGoalFields(); commit(); }
+/** The goal from the Goal planner's field; the same goal as in Trend settings. */
+function setPlannerGoal() { const g = num($("whatIfGoal").value); settings.goal = validWeight(g) ? g : null; syncGoalFields(); commit(); }
+function syncGoalFields() { const t = settings.goal ? nf(settings.goal) : ""; $("goal").value = t; $("whatIfGoal").value = t; }
 
 function bindEvents() {
   $("save").addEventListener("click", saveWeighIn);
@@ -2089,9 +2096,12 @@ function bindEvents() {
   $("chips").addEventListener("click", selectRange);
   bindChartGestures();
   $("goal").addEventListener("change", setGoal);
+  $("whatIfGoal").addEventListener("change", setPlannerGoal);
+  $("whatIfGoal").addEventListener("keydown", (e) => { if (e.key === "Enter") $("whatIfGoal").blur(); });
   $("auto").addEventListener("change", () => { settings.auto = $("auto").checked; commit(); });
   $("mode").addEventListener("change", () => { settings.mode = $("mode").value; commit(); });
   $("bandSel").addEventListener("change", () => { settings.band = $("bandSel").value; commit(); });
+  $("showDots").addEventListener("change", () => { settings.showDots = $("showDots").checked; commit(); });
   $("method").addEventListener("change", setMethod);
   $("sl-days").addEventListener("input", setDays);
   $("sl-smooth").addEventListener("input", onSmooth);
