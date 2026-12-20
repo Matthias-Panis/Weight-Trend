@@ -133,14 +133,24 @@ details summary{font-weight:700;font-size:16px;min-height:32px;cursor:pointer}
 /* New weigh-in sheet */
 #sheetScrim{position:fixed;inset:0;z-index:26;background:rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .2s}
 #sheetScrim.on{opacity:1;pointer-events:auto}
-#sheet{position:fixed;left:0;right:0;bottom:0;z-index:27;display:grid;gap:10px;padding:8px 18px calc(18px + env(safe-area-inset-bottom));background:var(--card);border-radius:28px 28px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.18);transform:translateY(105%);transition:transform .24s cubic-bezier(.2,.8,.2,1)}
-#sheet.on{transform:none}
-#sheet .grip{justify-self:center;width:40px;height:4px;border-radius:2px;background:var(--line);margin-bottom:4px}
+#sheet,.sheet{position:fixed;left:0;right:0;bottom:0;z-index:27;display:grid;gap:10px;padding:8px 18px calc(18px + env(safe-area-inset-bottom));background:var(--card);border-radius:28px 28px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.18);transform:translateY(105%);transition:transform .24s cubic-bezier(.2,.8,.2,1)}
+#sheet.on,.sheet.on{transform:none}
+#sheet .grip,.sheet .grip{justify-self:center;width:40px;height:4px;border-radius:2px;background:var(--line);margin-bottom:4px}
 .sheetTop{display:flex;align-items:center;justify-content:space-between}
 .sheetTop h2{margin:0}
-#sheetClose{width:40px;height:40px;border:0;border-radius:50%;background:var(--field);color:var(--mute);font-size:16px}
+#sheetClose,.sheetX{width:40px;height:40px;border:0;border-radius:50%;background:var(--field);color:var(--mute);font-size:16px}
 #sheet #w{min-height:72px;font-size:36px}
 #sheet .pri{margin-top:2px}
+#shareSheet{max-height:92vh;overflow:auto;overscroll-behavior:contain}
+#sharePrev{justify-self:center;width:auto;max-width:100%;height:38vh;border-radius:14px;box-shadow:0 2px 12px rgba(0,0,0,.18);background:var(--field)}
+#shareChips{margin:4px 0 0}
+#shareChips button{font-size:13px}
+.toggles{display:grid;gap:2px}
+.toggles .chk{padding:8px 2px;border-top:1px solid var(--line)}
+.toggles .chk:first-child{border-top:0}
+.toggles .chk small{display:block;font-size:12.5px;color:var(--mute)}
+.toggles .chk.off{opacity:.45}
+#shareSheet .pri{position:sticky;bottom:0;box-shadow:0 -10px 0 6px var(--card),0 2px 8px rgba(0,0,0,.12)}
 
 /* Bottom tab bar */
 #tabbar{position:fixed;left:14px;right:14px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:25;display:flex;align-items:center;justify-content:space-around;height:64px;padding:0 6px;border-radius:999px;background:rgba(255,255,255,.9);border:1px solid var(--line);box-shadow:0 8px 30px rgba(0,0,0,.14);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
@@ -350,6 +360,15 @@ details summary{font-weight:700;font-size:16px;min-height:32px;cursor:pointer}
   <button class="pri" id="save" type="button">Save</button>
 </div>
 
+<div id="shareSheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="shareTitle" hidden>
+  <div class="grip"></div>
+  <div class="sheetTop"><h2 id="shareTitle">Share as a picture</h2><button class="sheetX" id="shareClose" type="button" aria-label="Close">✕</button></div>
+  <img id="sharePrev" alt="Preview of the picture">
+  <div class="chips" id="shareChips"><button data-p="screen" type="button" aria-label="As on screen">Shown</button><button data-p="30" type="button">1M</button><button data-p="90" type="button">3M</button><button data-p="365" type="button">1Y</button><button data-p="0" type="button">All</button></div>
+  <div id="shareToggles" class="toggles"></div>
+  <button class="pri" id="shareGo" type="button">Share</button>
+</div>
+
 <div id="toast" role="status"><span id="toastT"></span><button id="toastB" type="button"></button></div>
 
 <script src="engine.js"></script>
@@ -509,14 +528,10 @@ function drawChart(res) {
   const svg = $("chart"), W = svg.clientWidth, H = svg.clientHeight;
   const all = res.points;
   if (!all.length || !W) { svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle">Your chart appears after your first weigh-in</text>`; return; }
-  const { pts, t0, t1 } = chartWindow(all);
-  const { lo, hi } = weightRange(pts);
-  const g = chartGeometry(W, H, t0, t1, lo, hi);
-  const weekly = (t1 - t0) / DAY > WEEKLY_AFTER_DAYS;
-  const area = settings.band === "certainty" ? band(pts, g) : noiseBand(pts, g, noiseSpread(all), !weekly);
-  const marks = weekly ? weekDots(weeklyMeans(pts), g) : dots(pts, g);
-  const data = area + marks + compareLine(t0, t1, g) + trendLine(pts, g, typicalSd(all)) + lastDot(pts, g, typicalSd(all));
-  svg.innerHTML = yGrid(g) + xLabels(g) + goalLine(g) + plotClip(g) + `<g clip-path="url(#plot)">${data}</g>`;
+  const win = chartWindow(all);
+  const { html, g, weekly } = chartMarkup(all, win, W, H, {});
+  svg.innerHTML = html;
+  const { pts, t0, t1 } = win;
   renderRangeStats(pts, t0, t1);
   renderLegend(legendFacts(pts, t0, t1, g, typicalSd(all), weekly));
 }
@@ -606,14 +621,32 @@ function renderLegend(f) {
 }
 
 /** The points to draw and the time span: the zoomed view if there is one, else the chosen range. */
+/**
+ * The chart's SVG content for a time window. Options (all on unless false): dots (weigh-ins),
+ * band, labels (weight axis), goal, compare. The share picture turns some of them off.
+ */
+function chartMarkup(all, win, W, H, o) {
+  const on = (k) => o[k] !== false;
+  const { pts, t0, t1 } = win;
+  const { lo, hi } = weightRange(pts, on("goal"));
+  const g = chartGeometry(W, H, t0, t1, lo, hi);
+  const weekly = (t1 - t0) / DAY > WEEKLY_AFTER_DAYS;
+  const area = !on("band") ? "" : settings.band === "certainty" ? band(pts, g) : noiseBand(pts, g, noiseSpread(all), !weekly);
+  const marks = !on("dots") ? "" : weekly ? weekDots(weeklyMeans(pts), g) : dots(pts, g);
+  const typical = typicalSd(all);
+  const data = area + marks + (on("compare") ? compareLine(t0, t1, g) : "") + trendLine(pts, g, typical) + lastDot(pts, g, typical);
+  const html = yGrid(g, on("labels")) + xLabels(g) + (on("goal") ? goalLine(g) : "") + plotClip(g) + `<g clip-path="url(#plot)">${data}</g>`;
+  return { html, g, weekly };
+}
+
 function chartWindow(all) {
   return view ? zoomedWindow(all, clampView(view.t0, view.t1, all)) : rangeWindow(all);
 }
 
 /** The chosen range (30 d, 90 d, 1 year or all). */
-function rangeWindow(all) {
+function rangeWindow(all, days = settings.range) {
   const end = Math.max(Date.now(), all[all.length - 1].time);
-  const from = settings.range ? end - settings.range * DAY : all[0].time;
+  const from = days ? end - days * DAY : all[0].time;
   let pts = all.filter((p) => p.time >= from);
   if (!pts.length) pts = all.slice(-1);
   return { pts, t0: Math.min(from, pts[0].time), t1: end };
@@ -629,10 +662,10 @@ function zoomedWindow(all, w) {
 }
 
 /** Weight axis: all weigh-ins and the trend band (outliers left out), plus the goal when it is near. */
-function weightRange(pts) {
+function weightRange(pts, withGoal = true) {
   let lo = Infinity, hi = -Infinity;
   for (const p of pts) { if (!p.outlier) { lo = Math.min(lo, p.weight, p.trend - 2 * p.trendSd); hi = Math.max(hi, p.weight, p.trend + 2 * p.trendSd); } }
-  if (settings.goal && settings.goal > lo - 3 && settings.goal < hi + 3) { lo = Math.min(lo, settings.goal); hi = Math.max(hi, settings.goal); }
+  if (withGoal && settings.goal && settings.goal > lo - 3 && settings.goal < hi + 3) { lo = Math.min(lo, settings.goal); hi = Math.max(hi, settings.goal); }
   lo = Math.floor(lo - 0.3); hi = Math.ceil(hi + 0.3); if (hi - lo < 2) { hi += 1; lo -= 1; }
   return { lo, hi };
 }
@@ -652,10 +685,10 @@ function plotClip(g) {
   return `<defs><clipPath id="plot"><rect x="${g.L}" y="0" width="${g.W - g.L - g.R + 6}" height="${g.H - g.B + 6}"/></clipPath></defs>`;
 }
 
-function yGrid(g) {
+function yGrid(g, labels = true) {
   let s = "";
   const step = Math.max(1, Math.ceil((g.hi - g.lo) / 5));
-  for (let v = Math.ceil(g.lo); v <= g.hi; v += step) s += `<line x1="${g.L}" x2="${g.W - g.R}" y1="${g.y(v)}" y2="${g.y(v)}" stroke="var(--line)"/><text x="${g.L - 5}" y="${g.y(v) + 4}" text-anchor="end">${v}</text>`;
+  for (let v = Math.ceil(g.lo); v <= g.hi; v += step) s += `<line x1="${g.L}" x2="${g.W - g.R}" y1="${g.y(v)}" y2="${g.y(v)}" stroke="var(--line)"/>${labels ? `<text x="${g.L - 5}" y="${g.y(v) + 4}" text-anchor="end">${v}</text>` : ""}`;
   return s;
 }
 
@@ -1140,17 +1173,33 @@ function cardColors() {
   return { bg: v("--bg"), card: v("--card"), ink: v("--ink"), mute: v("--mute"), tealtx: v("--tealtx"), teal: v("--teal"), line: v("--line") };
 }
 
-/** The chart on screen as a standalone SVG image: CSS variables filled in, fonts set. */
-function chartImage(c) {
-  const svg = $("chart"), W = svg.clientWidth, H = svg.clientHeight;
+/** What goes on the picture; kept between shares. */
+const SHARE_DEFAULTS = { period: "screen", weight: true, pace: true, kcal: true, stats: true, goal: true, chart: true, dots: true, band: true };
+const shareOpts = () => ({ ...SHARE_DEFAULTS, ...(settings.share || {}) });
+
+/** The time window for the picture: what is on screen, or a fixed period. */
+function shareWindow(all, period) {
+  return period === "screen" ? chartWindow(all) : rangeWindow(all, +period);
+}
+
+/** Average and change of the trend over a window. */
+function windowStats(pts, t0, t1) {
+  const inside = pts.filter((p) => p.time >= t0 && p.time <= t1);
+  if (inside.length < 2) return null;
+  const first = inside[0], last = inside[inside.length - 1];
+  return { avg: inside.reduce((a, p) => a + p.trend, 0) / inside.length, diff: last.trend - first.trend, from: first.time, to: last.time };
+}
+
+/** The chart as a standalone SVG image: CSS variables filled in, fonts set, drawn large to stay sharp. */
+function chartImage(c, win, o, W, H) {
   const cs = getComputedStyle(document.documentElement);
-  let xml = svg.outerHTML.replace(/var\((--[a-z0-9]+)\)/gi, (m, n) => cs.getPropertyValue(n).trim() || "#888");
-  // Drawn at 4× its screen size, so the chart stays sharp on the 1080 px wide picture.
-  xml = xml.replace("<svg", `<svg xmlns="http://www.w3.org/2000/svg" width="${W * 4}" height="${H * 4}" viewBox="0 0 ${W} ${H}"`)
-    .replace(/(<svg[^>]*>)/, `$1<style>text{font:11.5px Roboto,system-ui,sans-serif;fill:${c.mute}}</style>`);
+  const { html } = chartMarkup(lastRes.points, win, W, H, { dots: o.dots, band: o.band, labels: o.weight, goal: o.goal && o.weight, compare: false });
+  const xml = (`<svg xmlns="http://www.w3.org/2000/svg" width="${W * 4}" height="${H * 4}" viewBox="0 0 ${W} ${H}">`
+    + `<style>text{font:11.5px Roboto,system-ui,sans-serif;fill:${c.mute}}</style>${html}</svg>`)
+    .replace(/var\((--[a-z0-9]+)\)/gi, (m, n) => cs.getPropertyValue(n).trim() || "#888");
   return new Promise((resolve, reject) => {
     const img = new Image();
-    img.onload = () => resolve({ img, W, H });
+    img.onload = () => resolve(img);
     img.onerror = reject;
     img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(xml);
   });
@@ -1174,58 +1223,129 @@ function drawMark(ctx, x, y, size, c) {
 }
 
 const FONT = "Roboto, system-ui, sans-serif";
+const kgSigned = (x) => `${x > 0.05 ? "+" : x < -0.05 ? "−" : ""}${nf(Math.abs(x))} kg`;
+const shortDate = (ms) => new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 
-/** Draw the share card: trend weight, pace, the chart as on screen, and the dates. */
-async function drawShareCard() {
-  const c = cardColors();
+/**
+ * Draw the share picture with the chosen contents. Without the weight, the big number is the
+ * change over the period and the chart has no weight axis, so nobody can read your weight.
+ */
+async function drawShareCard(o) {
+  const c = cardColors(), all = lastRes.points, last = all[all.length - 1];
+  const win = shareWindow(all, o.period), st = windowStats(win.pts, win.t0, win.t1);
   const cv = document.createElement("canvas"); cv.width = CARD_W; cv.height = CARD_H;
-  const ctx = cv.getContext("2d");
-  const P = 72;
+  const ctx = cv.getContext("2d"), P = 72;
   ctx.fillStyle = c.bg; ctx.fillRect(0, 0, CARD_W, CARD_H);
   drawMark(ctx, P, P, 76, c);
-  ctx.textBaseline = "alphabetic";
-  ctx.fillStyle = c.ink; ctx.font = `700 38px ${FONT}`; ctx.fillText("Weight trend", P + 100, P + 50);
-  ctx.fillStyle = c.mute; ctx.font = `500 30px ${FONT}`; ctx.textAlign = "right";
-  ctx.fillText(new Date().toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" }), CARD_W - P, P + 50);
-  ctx.textAlign = "left";
-  // trend weight
-  const last = lastRes.points[lastRes.points.length - 1];
-  ctx.fillStyle = c.mute; ctx.font = `500 34px ${FONT}`; ctx.fillText("Trend weight", P, 290);
-  ctx.fillStyle = c.ink; ctx.font = `700 210px ${FONT}`;
-  const big = nf(last.trend); ctx.fillText(big, P - 8, 480);
-  const bw = ctx.measureText(big).width;
-  ctx.fillStyle = c.mute; ctx.font = `500 56px ${FONT}`; ctx.fillText("kg", P + bw + 14, 480);
-  // pace: kg per week and kcal per day
-  let x = P; const py = 560;
-  const piece = (text, color, weight) => { ctx.fillStyle = color; ctx.font = `${weight} 40px ${FONT}`; ctx.fillText(text, x, py); x += ctx.measureText(text).width; };
-  if (lastRes.points.length >= 3) {
-    piece(`${last.slopePerWeek < 0 ? "▼" : "▲"} ${nf(Math.abs(last.slopePerWeek), 2)} kg`, c.tealtx, 700);
-    piece(" per week · ", c.mute, 400);
-    piece(kcalSigned(last.slopePerWeek), c.tealtx, 700);
-    piece(" per day", c.mute, 400);
+  const text = (t, x, y, size, color, weight = 400, align = "left") => {
+    ctx.fillStyle = color; ctx.font = `${weight} ${size}px ${FONT}`; ctx.textAlign = align; ctx.fillText(t, x, y);
+    const w = ctx.measureText(t).width; ctx.textAlign = "left"; return w;
+  };
+  text("Weight trend", P + 100, P + 50, 38, c.ink, 700);
+  text(new Date().toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" }), CARD_W - P, P + 50, 30, c.mute, 500, "right");
+  let y = 290;
+  // the big number: trend weight, or the change when the weight is hidden
+  if (o.weight) {
+    text("Trend weight", P, y, 34, c.mute, 500);
+    const w = text(nf(last.trend), P - 8, y + 190, 210, c.ink, 700);
+    text("kg", P + w + 14, y + 190, 56, c.mute, 500);
+    y += 270;
+  } else if (st) {
+    text(`Change, ${shortDate(st.from)} – ${shortDate(st.to)}`, P, y, 34, c.mute, 500);
+    text(kgSigned(st.diff), P - 8, y + 190, 190, c.ink, 700);
+    y += 270;
   }
-  ctx.fillStyle = c.mute; ctx.font = `400 34px ${FONT}`;
-  ctx.fillText(`${$("fcL").textContent} ${$("fc").textContent}`.trim(), P, 616);
-  // chart card
-  const cy = 680, ch = 560;
-  ctx.fillStyle = c.card; roundRect(ctx, P - 24, cy, CARD_W - 2 * P + 48, ch, 40); ctx.fill();
-  ctx.fillStyle = c.mute; ctx.font = `500 30px ${FONT}`; ctx.fillText($("stDates").textContent, P + 12, cy + 64);
-  ctx.textAlign = "right"; ctx.fillStyle = c.ink; ctx.font = `700 36px ${FONT}`;
-  ctx.fillText(`${$("stDiff").textContent}`, CARD_W - P - 12, cy + 64); ctx.textAlign = "left";
-  const { img, W, H } = await chartImage(c);
-  const iw = CARD_W - 2 * P, ih = iw * H / W;
-  ctx.drawImage(img, P, cy + 100, iw, Math.min(ih, ch - 120));
-  // footer
-  ctx.fillStyle = c.mute; ctx.font = `400 28px ${FONT}`; ctx.textAlign = "center";
-  ctx.fillText("Trend without the daily noise · Weight trend", CARD_W / 2, CARD_H - 46);
+  // pace: kg per week and/or kcal per day
+  if ((o.pace || o.kcal) && all.length >= 3) {
+    let x = P;
+    const piece = (t, color, weight) => { x += text(t, x, y, 40, color, weight); };
+    if (o.pace) { piece(`${last.slopePerWeek < 0 ? "▼" : "▲"} ${nf(Math.abs(last.slopePerWeek), 2)} kg`, c.tealtx, 700); piece(" per week", c.mute, 400); }
+    if (o.pace && o.kcal) piece(" · ", c.mute, 400);
+    if (o.kcal) { piece(kcalSigned(last.slopePerWeek), c.tealtx, 700); piece(" per day", c.mute, 400); }
+    y += 58;
+  }
+  // goal date or forecast (both give away the weight, so only with it)
+  if (o.goal && o.weight && $("fc").textContent) { text(`${$("fcL").textContent} ${$("fc").textContent}`, P, y, 34, c.mute); y += 54; }
+  // average and change for the period
+  if (o.stats && st && (o.weight || o.chart)) {
+    const parts = [o.weight ? `Average ${nf(st.avg)} kg` : "", o.weight ? `Change ${kgSigned(st.diff)}` : ""].filter(Boolean);
+    if (parts.length) { text(`${parts.join(" · ")}  (${shortDate(st.from)} – ${shortDate(st.to)})`, P, y, 30, c.mute); y += 50; }
+  }
+  // the chart fills the rest
+  if (o.chart) {
+    const top = y + 10, h = CARD_H - 110 - top;
+    if (h > 200) {
+      ctx.fillStyle = c.card; roundRect(ctx, P - 24, top, CARD_W - 2 * P + 48, h, 40); ctx.fill();
+      text(`${shortDate(win.t0)} – ${shortDate(win.t1)}`, P + 12, top + 60, 30, c.mute, 500);
+      if (st) text(kgSigned(st.diff), CARD_W - P - 12, top + 60, 36, c.ink, 700, "right");
+      const iw = CARD_W - 2 * P, ih = h - 110, W = 360, H = Math.round(360 * ih / iw);
+      const img = await chartImage(c, win, o, W, H);
+      ctx.drawImage(img, P, top + 90, iw, ih);
+    }
+  }
+  text("Trend without the daily noise · Weight trend", CARD_W / 2, CARD_H - 46, 28, c.mute, 400, "center");
   return cv;
 }
 
-/** Share button: the Android share sheet in the app; in a browser the system share or a download. */
-async function shareCard() {
+// ---------- Share sheet: choose what goes on the picture ----------
+const SHARE_TOGGLES = [
+  ["weight", "My weight", "Off: show only the change, no weight axis"],
+  ["pace", "Pace in kg per week"],
+  ["kcal", "Pace in kcal per day"],
+  ["stats", "Average and change for the period"],
+  ["goal", "Goal date or forecast"],
+  ["chart", "Chart"],
+  ["dots", "Weigh-ins in the chart"],
+  ["band", "Band around the line"],
+];
+let previewTimer = 0, previewUrl = "";
+
+function buildShareSheet() {
+  $("shareToggles").innerHTML = SHARE_TOGGLES.map(([k, label, hint]) =>
+    `<label class="chk"><input type="checkbox" data-opt="${k}"><span>${label}${hint ? `<small>${hint}</small>` : ""}</span></label>`).join("");
+}
+
+function renderShareControls() {
+  const o = shareOpts();
+  for (const b of $("shareChips").children) b.classList.toggle("on", b.dataset.p === String(o.period));
+  for (const el of $("shareToggles").querySelectorAll("input")) el.checked = !!o[el.dataset.opt];
+  // options that depend on others
+  const dep = (k, on) => { const el = $("shareToggles").querySelector(`[data-opt="${k}"]`); el.disabled = !on; el.closest("label").classList.toggle("off", !on); };
+  dep("goal", o.weight); dep("dots", o.chart); dep("band", o.chart);
+}
+
+function schedulePreview() {
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(async () => {
+    try {
+      const cv = await drawShareCard(shareOpts());
+      cv.toBlob((b) => { if (previewUrl) URL.revokeObjectURL(previewUrl); previewUrl = URL.createObjectURL(b); $("sharePrev").src = previewUrl; }, "image/png");
+    } catch (e) { /* keep the last preview */ }
+  }, 60);
+}
+
+function setShareOpt(k, v) { settings.share = { ...shareOpts(), [k]: v }; persist(); renderShareControls(); schedulePreview(); }
+
+const shareSheetOpen = () => $("shareSheet").classList.contains("on");
+
+function openShareSheet() {
   if (!lastRes || !lastRes.points.length) return;
+  renderShareControls(); schedulePreview();
+  $("shareSheet").hidden = false; $("sheetScrim").classList.add("on");
+  $("shareSheet").scrollTop = 0;
+  requestAnimationFrame(() => $("shareSheet").classList.add("on"));
+}
+
+function closeShareSheet() {
+  $("shareSheet").classList.remove("on"); $("sheetScrim").classList.remove("on");
+  setTimeout(() => { if (!shareSheetOpen()) $("shareSheet").hidden = true; }, 260);
+}
+
+/** Share: the Android share sheet in the app; in a browser the system share or a download. */
+async function shareCard() {
   let cv;
-  try { cv = await drawShareCard(); } catch (e) { toast("Could not make the picture."); return; }
+  try { cv = await drawShareCard(shareOpts()); } catch (e) { toast("Could not make the picture."); return; }
+  closeShareSheet();
   if (window.Android && Android.shareImage) {
     if (!Android.shareImage(cv.toDataURL("image/png").split(",")[1])) toast("Could not share the picture.");
     return;
@@ -1518,7 +1638,7 @@ function setGoal() { const g = num($("goal").value); settings.goal = validWeight
 function bindEvents() {
   $("save").addEventListener("click", saveWeighIn);
   $("sheetClose").addEventListener("click", closeSheet);
-  $("sheetScrim").addEventListener("click", closeSheet);
+  $("sheetScrim").addEventListener("click", () => { if (shareSheetOpen()) closeShareSheet(); else closeSheet(); });
   $("w").addEventListener("keydown", (e) => { if (e.key === "Enter") $("save").click(); });
   $("w").addEventListener("focus", () => { if (!$("w").value) $("t").value = localInputValue(Date.now()); });
   $("list").addEventListener("click", (e) => { const b = e.target.closest(".x"); if (b) deleteWeighIn(b.dataset.id); });
@@ -1552,11 +1672,16 @@ function bindEvents() {
   $("histBtn").addEventListener("click", hcAllowHistory);
   $("hcOpen").addEventListener("click", () => Android.hcOpenSettings && Android.hcOpenSettings());
   $("sync").addEventListener("click", hcSync);
-  $("shareBtn").addEventListener("click", shareCard);
+  $("shareBtn").addEventListener("click", openShareSheet);
+  $("shareClose").addEventListener("click", closeShareSheet);
+  $("shareGo").addEventListener("click", shareCard);
+  $("shareChips").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setShareOpt("period", b.dataset.p === "screen" ? "screen" : +b.dataset.p); });
+  $("shareToggles").addEventListener("change", (e) => { const el = e.target.closest("input"); if (el) setShareOpt(el.dataset.opt, el.checked); });
 }
 /** Android back button: close the toast, then a page, then the menu; otherwise leave the app. */
 window.onBack = () => {
   if ($("toast").style.display === "flex") { hideToast(); return true; }
+  if (shareSheetOpen()) { closeShareSheet(); return true; }
   if (sheetOpen()) { closeSheet(); return true; }
   if (currentPage) { closePage(); return true; }
   return false;
@@ -1717,6 +1842,7 @@ function fillSettings() {
 function start() {
   buildSliders();
   enhanceRanges();
+  buildShareSheet();
   applyThemeColors();
   darkQuery.addEventListener("change", applyThemeColors);
   $("t").value = localInputValue(Date.now());
