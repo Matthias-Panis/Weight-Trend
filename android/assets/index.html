@@ -392,7 +392,7 @@ body.kb #tabbar{display:none} /* the keyboard is open: give the field the room *
   <section id="predEmpty" hidden><p class="note">Add a few weeks of weigh-ins to see predictions.</p></section>
   <div id="predBody">
     <section>
-      <h2>Goal at your pace</h2>
+      <h2>When you reach your goal</h2>
       <div id="predGoal"></div>
     </section>
     <section>
@@ -1478,20 +1478,38 @@ function daysAtPace(last, goal, perWeek) {
   return gap / (perWeek / 7);
 }
 
-/** The goal date at the current pace, with the range that follows from the pace's uncertainty. */
+/** "about 9 weeks" or "about 15 months": the time until the goal, in words. */
+function aboutTime(days) {
+  const w = Math.round(days / 7);
+  if (w <= 16) return `about ${w} ${w === 1 ? "week" : "weeks"}`;
+  const m = Math.round(days / 30.4);
+  return `about ${m} months`;
+}
+const monthYear = (ms) => new Date(ms).toLocaleDateString(undefined, { month: "long", year: "numeric" });
+
+/**
+ * When you reach the goal if you keep your current pace, in plain words. A firm date only when the
+ * pace is certain (with its likely range); a rough month when the pace is too small to be sure of.
+ */
 function goalPrediction(last) {
   const goal = settings.goal;
   if (!goal) return `<p class="note">Set a goal weight in the Goal planner below to see when you will reach it.</p>`;
   const pace = last.slopePerWeek, sd = last.slopeSdPerWeek;
   const days = daysAtPace(last, goal, pace);
-  const togo = `${nf(Math.abs(goal - last.trend))} kg to go to ${nf(goal)} kg.`;
-  if (days === null) return `<div class="big2">Not at this pace</div><p class="note">${togo} At ${signed(pace)} kg per week you are moving away from it.</p>`;
+  const away = `${nf(goal)} kg is ${nf(Math.abs(goal - last.trend))} kg away.`;
+  const doing = Math.abs(pace) < 0.02 ? "Your weight is holding steady" : `You are ${pace < 0 ? "losing" : "gaining"} ${nf(Math.abs(pace), 2)} kg a week`;
+  if (days === null) return `<div class="big2">Not getting closer</div><p class="note">${away} ${doing}, so at this pace you don't get there. The Goal planner below shows what it takes.</p>`;
+  if (days > 3 * 365) return `<div class="big2">More than 3 years</div><p class="note">${away} ${doing}: at this pace it takes more than 3 years. The Goal planner below shows what it takes to get there sooner.</p>`;
   const fast = daysAtPace(last, goal, pace + Math.sign(pace) * 2 * sd);
   const slow = daysAtPace(last, goal, pace - Math.sign(pace) * 2 * sd);
-  const range = slow === null
-    ? `Could be as early as ${dateLong(last.time + fast * DAY)}, but your pace is not certain enough to say how late.`
-    : `Most likely between ${dateLong(last.time + fast * DAY)} and ${dateLong(last.time + slow * DAY)}.`;
-  return `<div class="big2">${dateLong(last.time + days * DAY)}</div><p class="note">${togo} In ${Math.round(days / 7)} weeks at ${signed(pace)} kg per week. ${range}</p>`;
+  const when = `${doing}, so if you keep that up it takes ${aboutTime(days)}.`;
+  if (slow === null) {
+    return `<div class="big2">≈ ${monthYear(last.time + days * DAY)}</div><p class="note">${away} ${when} `
+      + `Your pace is still so small that it could also be zero, so this is only a rough guess. `
+      + `At the fastest your data allows: ${monthYear(last.time + fast * DAY)}.</p>`;
+  }
+  return `<div class="big2">${dateLong(last.time + days * DAY)}</div><p class="note">${away} ${when} `
+    + `Most likely between ${dateLong(last.time + fast * DAY)} and ${dateLong(last.time + slow * DAY)}.</p>`;
 }
 
 function forecastRows(last) {
