@@ -110,6 +110,17 @@ button:active{opacity:.7}
 .legend svg{flex:none;width:22px;height:13px}
 .legendTip{margin:8px 0 0;padding:10px 12px;border-radius:14px;background:var(--field);font-size:13px;line-height:1.4;color:var(--mute)}
 .legendTip b{color:var(--ink);font-weight:600}
+/* Changes: the trend over the last days, a row per period with a small chart */
+.changes{display:grid;grid-template-columns:auto 1fr auto auto;align-items:center;column-gap:14px}
+.changes > div{display:contents}
+.changes span{padding:9px 0;border-top:1px solid var(--line);font-size:14px}
+.changes > div:first-child span{border-top:0}
+.changes .per{color:var(--mute)}
+.changes svg{display:block;width:100%;height:26px}
+.changes .kg{font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+.changes .dir{display:flex;align-items:center;gap:5px;color:var(--mute);font-size:13px}
+.changes .dir svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.changes .good{color:var(--tealtx)}
 
 /* Predictions */
 .big2{font-size:30px;font-weight:700;line-height:1.15;letter-spacing:-.6px;color:var(--tealtx)}
@@ -283,6 +294,11 @@ details summary{font-weight:700;font-size:16px;min-height:32px;cursor:pointer}
   <div class="legend" id="legend" role="group" aria-label="What the chart shows; tap for an explanation"></div>
   <p class="legendTip" id="legendTip" aria-live="polite" hidden></p>
   <p class="note" id="params"></p>
+</section>
+
+<section id="changesCard" hidden>
+  <h2>Changes</h2>
+  <div class="changes" id="changes" role="table" aria-label="How your trend weight changed"></div>
 </section>
 
 
@@ -519,6 +535,7 @@ function render() {
   renderHeader(res, data, p);
   renderParamsNote(p);
   drawChart(res);
+  renderChanges(res);
   renderList(res);
   renderTrendSettings(p);
   lastData = data; lastParams = p;
@@ -689,6 +706,7 @@ const SWATCH = {
   certainty: `<path d="M1 5 Q14 2 27 3 V14 Q14 15 1 12 Z" style="fill:var(--teal)" opacity=".25"/><path d="M1 9 Q14 8 27 9" fill="none" stroke="var(--tealtx)" stroke-width="2"/>`,
   compare: `<path d="M2 9 H26" stroke="var(--mute)" stroke-width="2" stroke-dasharray="5 4"/>`,
   goal: `<path d="M2 8 H26" stroke="var(--claret)" stroke-dasharray="4 4"/>`,
+  quality: `<rect x="1" y="6" width="7" height="4" fill="var(--tealtx)" opacity=".1"/><rect x="8" y="6" width="7" height="4" fill="var(--tealtx)" opacity=".35"/><rect x="15" y="6" width="6" height="4" fill="var(--tealtx)" opacity=".65"/><rect x="21" y="6" width="6" height="4" fill="var(--tealtx)"/>`,
 };
 
 let legendOpen = ""; // the chip whose explanation is shown
@@ -717,6 +735,7 @@ function renderLegend(f) {
     f.outliers ? legendItem("outlier", "Outlier", "a weigh-in so far off that it is left out of the trend.") : "",
     f.compare ? legendItem("compare", "Compare", `the trend by ${f.compare}, to compare with yours.`) : "",
     f.goal ? legendItem("goal", "Goal", "the weight you set as your goal.", `${nf(settings.goal)} kg`) : "",
+    legendItem("quality", "Data quality", "the strip under the chart shows how often you weighed in during the week before each day: darkest with 5 or more weigh-ins, lighter with fewer, faint with none. The more often you weigh in, the more the trend can be trusted."),
   ].join("");
   if (!legendText[legendOpen]) legendOpen = "";
   showLegendTip();
@@ -751,8 +770,87 @@ function chartMarkup(all, win, W, H, o) {
   const marks = !on("dots") ? "" : weekly ? weekDots(weeklyMeans(pts), g) : dots(pts, g);
   const typical = typicalSd(all);
   const data = area + marks + (on("compare") ? compareLine(t0, t1, g) : "") + trendLine(pts, g, typical) + lastDot(pts, g, typical);
-  const html = yGrid(g, on("labels")) + xLabels(g) + (on("goal") ? goalLine(g) : "") + plotClip(g) + `<g clip-path="url(#plot)">${data}</g>`;
+  const html = yGrid(g, on("labels")) + xLabels(g) + (on("goal") ? goalLine(g) : "") + plotClip(g) + `<g clip-path="url(#plot)">${data}</g>`
+    + (on("quality") ? qualityStrip(all, g) : "");
   return { html, g, weekly };
+}
+
+// ---------- Changes per period ----------
+const CHANGE_DAYS = [3, 7, 14, 30, 90];
+
+/** The trend weight at a moment, between the two weigh-ins around it; null before the first one. */
+function trendBetween(pts, t) {
+  if (t < pts[0].time) return null;
+  for (let i = pts.length - 1; i >= 0; i--) {
+    if (pts[i].time <= t) {
+      const a = pts[i], b = pts[i + 1];
+      return b ? a.trend + (b.trend - a.trend) * (t - a.time) / (b.time - a.time) : a.trend;
+    }
+  }
+  return null;
+}
+
+/** A small chart of the trend over a period, scaled to its own range. */
+function sparkline(pts, t0, t1, from) {
+  const inside = [{ time: t0, trend: from }, ...pts.filter((p) => p.time > t0 && p.time <= t1)];
+  const W = 100, H = 26, P = 3;
+  let lo = Math.min(...inside.map((p) => p.trend)), hi = Math.max(...inside.map((p) => p.trend));
+  if (hi - lo < 0.4) { const m = (hi + lo) / 2; lo = m - 0.2; hi = m + 0.2; } // a flat week stays flat
+  const x = (t) => (t - t0) / (t1 - t0) * W, y = (v) => P + (hi - v) / (hi - lo) * (H - 2 * P);
+  const line = inside.map((p) => `${x(p.time).toFixed(1)},${y(p.trend).toFixed(1)}`).join(" ");
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><polygon points="0,${H} ${line} ${x(inside[inside.length - 1].time).toFixed(1)},${H}" style="fill:var(--teal)" opacity=".16"/>`
+    + `<polyline points="${line}" fill="none" stroke="var(--tealtx)" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`;
+}
+
+const DIR_ICON = {
+  down: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l6 6 4-4 8 8M21 11v6h-6"/></svg>`,
+  up: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M21 13V7h-6"/></svg>`,
+  flat: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M16 8l4 4-4 4"/></svg>`,
+};
+
+/** Changes card: for each period, the trend's change, its shape, and the direction (towards your goal in color). */
+function renderChanges(res) {
+  const pts = res.points, last = pts[pts.length - 1];
+  const rows = [];
+  if (last && pts.length >= 3) {
+    for (const days of CHANGE_DAYS) {
+      const t0 = last.time - days * DAY, from = trendBetween(pts, t0);
+      if (from === null) break; // not enough history for this period, nor for longer ones
+      const diff = last.trend - from;
+      const dir = Math.abs(diff) < 0.1 ? "flat" : diff < 0 ? "down" : "up";
+      const towardGoal = settings.goal && dir !== "flat" && Math.sign(settings.goal - from) === Math.sign(diff);
+      const word = { down: "Down", up: "Up", flat: "Steady" }[dir];
+      rows.push(`<div role="row"><span class="per" role="cell">${days} days</span><span role="cell">${sparkline(pts, t0, last.time, from)}</span>`
+        + `<span class="kg" role="cell">${kgSigned(diff)}</span><span class="dir${towardGoal ? " good" : ""}" role="cell">${DIR_ICON[dir]}${word}</span></div>`);
+    }
+  }
+  $("changesCard").hidden = !rows.length;
+  $("changes").innerHTML = rows.join("");
+}
+
+// ---------- Data quality ----------
+const QUALITY_OPACITY = [0.1, 0.35, 0.65, 1];
+
+/** How well a day is covered: weigh-ins in the 7 days up to it. 5+ good (3), 3–4 fair (2), 1–2 low (1), none (0). */
+function qualityLevel(times, t) {
+  let n = 0;
+  for (const x of times) if (x > t - 7 * DAY && x <= t) n++;
+  return n >= 5 ? 3 : n >= 3 ? 2 : n >= 1 ? 1 : 0;
+}
+
+/** A thin strip under the chart, darker where you weighed in more often. */
+function qualityStrip(all, g) {
+  const times = all.map((p) => p.time);
+  const step = Math.max(DAY, (g.t1 - g.t0) / 120);
+  const y = g.H - g.B + 4, h = 4;
+  let s = "", start = g.t0, level = qualityLevel(times, g.t0);
+  const seg = (a, b, lv) => { s += `<rect x="${g.x(a)}" y="${y}" width="${Math.max(0.5, g.x(b) - g.x(a))}" height="${h}" fill="var(--tealtx)" opacity="${QUALITY_OPACITY[lv]}"/>`; };
+  for (let t = g.t0 + step; t <= g.t1 + 1; t += step) {
+    const lv = qualityLevel(times, Math.min(t, g.t1));
+    if (lv !== level) { seg(start, t, level); start = t; level = lv; }
+  }
+  seg(start, g.t1, level);
+  return `<g aria-hidden="true">${s}</g>`;
 }
 
 function chartWindow(all) {
@@ -786,7 +884,7 @@ function weightRange(pts, withGoal = true) {
   return { lo, hi };
 }
 
-const PAD = { L: 36, R: 10, T: 10, B: 24 };
+const PAD = { L: 36, R: 10, T: 10, B: 30 };
 
 function chartGeometry(W, H, t0, t1, lo, hi) {
   const { L, R, T, B } = PAD;
