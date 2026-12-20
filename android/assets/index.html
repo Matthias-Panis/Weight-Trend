@@ -658,7 +658,9 @@ function renderHeader(res, data, p) {
   const days = goal ? daysToGoal(res, goal) : null;
   if (goal) renderGoalDate(goal, days === null ? null : last.time + days * DAY, last);
   else renderNoGoal();
+  const why = goal && days === null ? renderGoalWhyNoDate(goal, last) : "";
   renderGoalBar(pts, last, goal);
+  if (why) $("fcSub").textContent += ` · ${why}`;
 }
 function headerNote(text) { $("hNote").textContent = text; $("hNote").hidden = !text; }
 
@@ -711,6 +713,23 @@ function renderGoalDate(goal, ms, last) {
     $("fc").textContent = d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: d.getFullYear() !== new Date().getFullYear() ? "numeric" : undefined });
   }
   $("fc").style.fontSize = ms === null ? "16px" : "";
+}
+/**
+ * No firm date for the goal: say why. Heading the wrong way (or standing still), or the pace is
+ * so small it isn't certain yet: then a rough month at this pace, or "Over 3 years".
+ */
+function renderGoalWhyNoDate(goal, last) {
+  const gap = goal - last.trend, perDay = last.slopePerWeek / 7, fc = $("fc");
+  fc.title = "";
+  if (Math.abs(last.slopePerWeek) < 0.02) { fc.textContent = "Standing still"; return "no pace"; }
+  if (Math.sign(gap) !== Math.sign(perDay)) { fc.textContent = "Moving away"; return "wrong way"; }
+  const days = gap / perDay;
+  if (days > 3 * 365) { fc.textContent = "Over 3 years"; return "at this pace"; }
+  const d = new Date(last.time + days * DAY);
+  fc.textContent = "≈ " + d.toLocaleDateString(undefined, { month: "short", year: "numeric" });
+  fc.style.fontSize = "";
+  fc.title = "A rough date: your pace is still too small to be certain.";
+  return "rough";
 }
 /** Without a goal the tile shows where you will be in 4 weeks. */
 /** A number with a typographic minus or a plus. */
