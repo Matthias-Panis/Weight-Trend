@@ -1199,9 +1199,12 @@ function paceRows(last) {
 
 const WHATIF_MAX_DAYS = 730;
 
-/** Days until the goal on a straight line at a pace, or null when it is never reached (within 2 years). */
+/**
+ * Days until the goal for a plan that starts at a pace, or null when it is not reached within 2 years.
+ * The deficit shrinks as you get lighter (core/energy.ts), so this is later than a straight line.
+ */
 function daysToGoal(last, pace) {
-  const d = daysAtPace(last, settings.goal, pace);
+  const d = planDaysTo(last.trend, kcalPerDay(pace), settings.goal);
   return d === null || d > WHATIF_MAX_DAYS ? null : d;
 }
 
@@ -1218,15 +1221,21 @@ function renderWhatIf(last) {
   if (settings.goal) {
     const dPlan = daysToGoal(last, pace), dReal = daysToGoal(last, real);
     const when = (d) => d === null ? "Not reached" : dateLong(last.time + d * DAY);
-    const weeks = (d) => d === null ? "" : `in ${Math.round(d / 7)} weeks`;
+    // not reached: say where the plan levels off, if it moves the right way at all
+    const weeks = (d, pc) => {
+      if (d !== null) return `in ${Math.round(d / 7)} weeks`;
+      const flat = planPlateau(last.trend, kcalPerDay(pc));
+      return Math.sign(settings.goal - last.trend) === Math.sign(pc) ? `levels off at ${nf(flat)} kg` : "";
+    };
     $("whatIfResult").innerHTML = whatIfStick === 100
-      ? card(`${nf(settings.goal)} kg on`, when(dPlan), weeks(dPlan), true)
-      : card(`${nf(settings.goal)} kg, on plan`, when(dPlan), weeks(dPlan)) + card(`At ${whatIfStick}% adherence`, when(dReal), weeks(dReal));
+      ? card(`${nf(settings.goal)} kg on`, when(dPlan), weeks(dPlan, pace), true)
+      : card(`${nf(settings.goal)} kg, on plan`, when(dPlan), weeks(dPlan, pace)) + card(`At ${whatIfStick}% adherence`, when(dReal), weeks(dReal, real));
   } else {
-    $("whatIfResult").innerHTML = card("In 12 weeks, on plan", `${nf(last.trend + pace * 12)} kg`, "")
-      + card(`At ${whatIfStick}% adherence`, `${nf(last.trend + real * 12)} kg`, "");
+    const in12 = (pc) => `${nf(planWeight(last.trend, kcalPerDay(pc), 84))} kg`;
+    $("whatIfResult").innerHTML = card("In 12 weeks, on plan", in12(pace), "") + card(`At ${whatIfStick}% adherence`, in12(real), "");
   }
-  $("whatIfText").textContent = `Adherence: how well you stick to the plan. At ${whatIfStick}% only ${whatIfStick}% of the planned ${pace < 0 ? "deficit" : "surplus"} really happens, so you go ${signed(real)} kg a week (${kcalSigned(real)} a day). The band shows everything between that and following the plan exactly.${settings.goal ? "" : " Set a goal weight in Trend settings to see the date you reach it."}`;
+  $("whatIfText").textContent = `Adherence: how well you stick to the plan. At ${whatIfStick}% only ${whatIfStick}% of the planned ${pace < 0 ? "deficit" : "surplus"} really happens: ${kcalSigned(real)} a day. `
+    + `The pace is where you start: a ${pace < 0 ? "lighter" : "heavier"} body burns ${pace < 0 ? "less" : "more"} (about ${BURN_PER_KG} kcal a day per kilo), so the same eating ${pace < 0 ? "loses" : "gains"} slower over time and levels off. The band shows everything between your adherence and following the plan exactly.${settings.goal ? "" : " Set a goal weight in Trend settings to see the date you reach it."}`;
   drawWhatIfChart(last, pace, real);
 }
 
@@ -1237,12 +1246,15 @@ function drawWhatIfChart(last, pace, real) {
   const goal = settings.goal;
   // end just after the later goal date, so the plan fills the chart instead of a flat tail
   let days = 84;
-  if (goal) { const d = daysToGoal(last, real) ?? daysToGoal(last, pace); if (d !== null) days = Math.max(14, Math.ceil(d * 1.04) + 2); }
+  if (goal) {
+    const d = daysToGoal(last, real) ?? daysToGoal(last, pace);
+    days = d !== null ? Math.max(14, Math.ceil(d * 1.04) + 2) : 365; // not reached: a year, to show it level off
+  }
   days = Math.min(days, WHATIF_MAX_DAYS);
   const t0 = last.time - Math.max(10, days * 0.18) * DAY, t1 = last.time + days * DAY;
   const past = lastRes.points.filter((p) => p.time >= t0);
   // stop each line at the goal: nobody keeps dieting past it
-  const at = (pc, d) => { const v = last.trend + pc * d / 7; return goal && (pc < 0 ? v < goal : pc > 0 && v > goal) && Math.sign(goal - last.trend) === Math.sign(pc) ? goal : v; };
+  const at = (pc, d) => { const v = planWeight(last.trend, kcalPerDay(pc), d); return goal && (pc < 0 ? v < goal : pc > 0 && v > goal) && Math.sign(goal - last.trend) === Math.sign(pc) ? goal : v; };
   const steps = []; for (let d = 0; d <= days; d += Math.max(1, Math.round(days / 60))) steps.push(d);
   if (steps[steps.length - 1] !== days) steps.push(days);
   const plan = steps.map((d) => [last.time + d * DAY, at(pace, d)]), stick = steps.map((d) => [last.time + d * DAY, at(real, d)]);
