@@ -1600,6 +1600,7 @@ function renderWhatIf(last) {
     const miss = (pc, name) => {
       if (planDaysToGoal(last, pc) !== null) return;
       const toward = Math.sign(settings.goal - last.trend) === Math.sign(pc);
+      if (Math.abs(pc) < 0.01) { if (!lines.length) lines.push(`${name}: your weight stays about ${nf(last.trend)} kg, ${nf(Math.abs(settings.goal - last.trend))} kg from your goal of ${nf(settings.goal)} kg.`); return; }
       lines.push(toward ? `${name}: levels off at ${nf(planPlateau(last.trend, kcalPerDay(pc)))} kg, before your goal of ${nf(settings.goal)} kg.`
         : `${name}: moves away from your goal of ${nf(settings.goal)} kg.`);
     };
@@ -1611,7 +1612,9 @@ function renderWhatIf(last) {
   }
   $("whatIfResult").innerHTML = lines.map(esc).join("<br>");
   $("whatIfResult").hidden = !lines.length;
-  $("whatIfText").textContent = (whatIfStick === 100 ? "Adherence: how well you stick to the plan. At 100% you follow it exactly. "
+  $("whatIfText").textContent = Math.abs(pace) < 0.01
+    ? `Maintenance: you eat about what you burn, so your weight stays where it is. Adherence makes no difference here.${settings.goal ? "" : " Type a goal weight above to see the date you reach it."}`
+    : (whatIfStick === 100 ? "Adherence: how well you stick to the plan. At 100% you follow it exactly. "
     : `Adherence: how well you stick to the plan. At ${whatIfStick}% only ${whatIfStick}% of the planned ${pace < 0 ? "deficit" : "surplus"} really happens: ${kcalSigned(real)} a day. `)
     + `The pace is where you start: a ${pace < 0 ? "lighter" : "heavier"} body burns ${pace < 0 ? "less" : "more"} (about ${BURN_PER_KG} kcal a day per kilo), so the same eating ${pace < 0 ? "loses" : "gains"} slower over time and levels off. The band shows everything between your adherence and following the plan exactly.${settings.goal ? "" : " Type a goal weight above to see the date you reach it."}`;
   drawWhatIfChart(last, pace, real);
@@ -1629,7 +1632,7 @@ function drawWhatIfChart(last, pace, real) {
     days = d !== null ? Math.max(14, Math.ceil(d * 1.04) + 2) : 365; // not reached: a year, to show it level off
   }
   days = Math.min(days, WHATIF_MAX_DAYS);
-  const t0 = last.time - Math.max(10, days * 0.18) * DAY, t1 = last.time + days * DAY;
+  const t0 = last.time - Math.max(14, days * 0.25) * DAY, t1 = last.time + days * DAY;
   const past = lastRes.points.filter((p) => p.time >= t0);
   // stop each line at the goal: nobody keeps dieting past it
   const at = (pc, d) => { const v = planWeight(last.trend, kcalPerDay(pc), d); return goal && (pc < 0 ? v < goal : pc > 0 && v > goal) && Math.sign(goal - last.trend) === Math.sign(pc) ? goal : v; };
@@ -1639,8 +1642,11 @@ function drawWhatIfChart(last, pace, real) {
   let lo = Infinity, hi = -Infinity;
   for (const p of past) { lo = Math.min(lo, p.trend); hi = Math.max(hi, p.trend); }
   for (const [, v] of plan.concat(stick)) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
-  if (goal && goal > lo - 3 && goal < hi + 3) { lo = Math.min(lo, goal); hi = Math.max(hi, goal); }
-  const pad = Math.max(0.15, (hi - lo) * 0.06); lo -= pad; hi += pad; if (hi - lo < 1.5) { const m = (hi + lo) / 2; lo = m - 0.75; hi = m + 0.75; }
+  // the goal always in view (unless far off), and at least 4 kg of scale: a flat plan
+  // shouldn't blow a small wobble in your trend up into a peak
+  if (goal && goal > lo - 15 && goal < hi + 15) { lo = Math.min(lo, goal); hi = Math.max(hi, goal); }
+  const pad = Math.max(0.15, (hi - lo) * 0.06); lo -= pad; hi += pad;
+  const MIN_SPAN = 4; if (hi - lo < MIN_SPAN) { const m = (hi + lo) / 2; lo = m - MIN_SPAN / 2; hi = m + MIN_SPAN / 2; }
   const DATES = goal ? 34 : 0; // room under the chart for the goal dates
   const g = chartGeometry(W, H - DATES, t0, t1, lo, hi);
   const pt = ([t, v]) => `${g.x(t)},${g.y(v)}`;
