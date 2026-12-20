@@ -108,3 +108,14 @@ test("forecast uncertainty grows with time; daysToGoal follows the slope", () =>
   const d = daysToGoal(res, 90);
   assert.ok(d !== null && d > 0);
 });
+
+test("estimateParams stays inside its search bounds, also on duplicated readings", () => {
+  const { data } = synthetic();
+  const doubled = data.flatMap((m) => [m, { ...m }]); // two apps writing the same weigh-in
+  for (const d of [data, doubled]) {
+    const p = estimateParams(d);
+    assert.ok(p.measurementSd >= 0.2 && p.measurementSd <= 1.5, `sd ${p.measurementSd}`);
+    assert.ok(p.levelSd >= 0.005 && p.levelSd <= 0.5, `level ${p.levelSd}`);
+    assert.ok(p.slopeSd >= 0.0003 && p.slopeSd <= 0.03, `slope ${p.slopeSd}`);
+  }
+});

@@ -339,6 +339,16 @@ export function daysToGoal(result: TrendResult, goalWeight: number): number | nu
 type Candidate = { m: number; l: number; s: number; ll: number };
 type Evaluate = (m: number, l: number, s: number) => number;
 
+/** Search bounds: the estimate never leaves these, however the fine grid moves. */
+const BOUNDS = { m: [0.2, 1.5], l: [0.005, 0.5], s: [0.0003, 0.03] } as const;
+
+const clamp = (v: number, [lo, hi]: readonly [number, number]) => Math.min(hi, Math.max(lo, v));
+
+/** A fine grid of 7 values around v (× / ÷ factor), kept inside the bounds. */
+function fineGrid(v: number, factor: number, bounds: readonly [number, number]): number[] {
+  return logGrid(clamp(v / factor, bounds), clamp(v * factor, bounds), 7);
+}
+
 /** n values from lo to hi, evenly spaced on a log scale. */
 function logGrid(lo: number, hi: number, n: number): number[] {
   return Array.from({ length: n }, (_, i) => lo * Math.pow(hi / lo, i / (n - 1)));
@@ -381,17 +391,18 @@ export function estimateParams(data: Measurement[], base: Partial<KalmanParams> 
   // Coarse grid.
   best = gridSearch(
     evaluate,
-    () => logGrid(0.2, 1.5, 12),
-    () => logGrid(0.005, 0.5, 10),
-    () => logGrid(0.0003, 0.03, 10),
+    () => logGrid(BOUNDS.m[0], BOUNDS.m[1], 12),
+    () => logGrid(BOUNDS.l[0], BOUNDS.l[1], 10),
+    () => logGrid(BOUNDS.s[0], BOUNDS.s[1], 10),
     best,
   );
-  // Finer grid around the best point.
+  // Finer grid around the best point. Before, these grids could drift outside the search bounds
+  // (to a scale noise of ±0.15 kg on duplicated data), which made the trend follow every reading.
   best = gridSearch(
     evaluate,
-    (b) => logGrid(b.m / 1.3, b.m * 1.3, 7),
-    (b) => logGrid(b.l / 1.8, b.l * 1.8, 7),
-    (b) => logGrid(b.s / 1.8, b.s * 1.8, 7),
+    (b) => fineGrid(b.m, 1.3, BOUNDS.m),
+    (b) => fineGrid(b.l, 1.8, BOUNDS.l),
+    (b) => fineGrid(b.s, 1.8, BOUNDS.s),
     best,
   );
   return { ...start, measurementSd: best.m, levelSd: best.l, slopeSd: best.s };

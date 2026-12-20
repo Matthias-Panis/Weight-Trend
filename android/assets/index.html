@@ -21,10 +21,10 @@ h2{font-size:17px;margin:0 0 10px}
 .chips{display:flex;gap:6px;margin-bottom:6px}
 .chips button{flex:1;min-height:36px;border-radius:18px;border:1px solid var(--line);background:none;color:var(--ink);font:inherit;font-size:14px}
 .chips button.on{background:var(--teal);border-color:var(--teal);color:#fff}
-#chart{width:100%;height:230px;display:block}
+#chart{width:100%;height:230px;display:block;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 #chart text{fill:var(--mute);font:12px system-ui,sans-serif}
 .add{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:10px}
-input,textarea{font:inherit;font-size:16px;width:100%;min-height:48px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+input,textarea,select{font:inherit;font-size:16px;width:100%;min-height:48px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
 #t{font-size:15px;padding:8px}
 #w{font-size:26px;font-weight:700;text-align:center}
 button.pri{width:100%;min-height:50px;margin-top:10px;border:0;border-radius:12px;background:var(--teal);color:#fff;font:inherit;font-size:17px;font-weight:700}
@@ -58,12 +58,38 @@ details summary{font-weight:700;font-size:17px;min-height:32px;cursor:pointer}
 #hcBtn{grid-column:1/-1;margin-top:0}
 .src{display:inline-block;font-size:11px;padding:1px 6px;border-radius:8px;background:var(--line);color:var(--mute);margin-left:6px;vertical-align:1px}
 body{padding-bottom:84px}
+.ttl{display:flex;align-items:center;gap:4px}
+#menuBtn{position:relative;background:none;border:0;color:#fff;font-size:22px;width:40px;height:36px;margin-left:-8px}
+.dot{position:absolute;top:5px;right:5px;width:9px;height:9px;border-radius:50%;background:#ff7aa0}
+#scrim{position:fixed;inset:0;background:rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}
+#scrim.on{opacity:1;pointer-events:auto}
+#drawer{position:fixed;top:0;bottom:0;left:0;width:min(300px,82vw);background:var(--card);transform:translateX(-102%);transition:transform .22s;z-index:21;padding:20px 10px;overflow:auto}
+#drawer.on{transform:none}
+#drawer h1{font-size:20px;margin:4px 12px 16px}
+.nav{position:relative;display:flex;align-items:center;gap:16px;width:100%;min-height:52px;padding:0 12px;border:0;border-radius:12px;background:none;color:var(--ink);font:inherit;font-size:16px;text-align:left}
+.nav:active{background:var(--line)}
+.nav svg{width:24px;height:24px;flex:none;fill:none;stroke:var(--tealtx);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.nav .dot{position:static;margin-left:auto}
+.page{position:fixed;inset:0;background:var(--bg);overflow:auto;z-index:10;padding-bottom:84px}
+.bar{position:sticky;top:0;display:flex;align-items:center;gap:4px;background:var(--header);color:#fff;padding:8px 6px;z-index:1}
+.bar h1{font-size:19px;margin:0}
+.bar button{background:none;border:0;color:#fff;font-size:22px;width:44px;height:40px}
+input[type=range]{min-height:32px;padding:0;border:0;background:none;accent-color:var(--teal)}
+.sl label{display:flex;justify-content:space-between;gap:8px}
+.sl label b{color:var(--ink);font-variant-numeric:tabular-nums}
+.sl .note{margin:0}
+#sliders{display:grid;gap:18px}
+#dbg{white-space:pre-wrap;word-break:break-word;font:12px/1.5 ui-monospace,monospace;margin:0 0 12px;color:var(--ink)}
+#toast{z-index:30}
 @media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#000;--card:#111;--ink:#f2f2f2;--mute:#a3a3a3;--tealtx:#5fd0d6;--claret:#ff7aa0;--line:#2a2a2a;--header:#0a5a62}input,textarea{background:#000}#toast{background:#1c1c1c;border:1px solid var(--line)}}
 </style>
 </head>
 <body>
 <header>
-  <div class="top"><small>Trend weight</small><button id="sync" type="button" hidden>↻ Sync</button></div>
+  <div class="top">
+    <div class="ttl"><button id="menuBtn" type="button" aria-label="Menu">☰<span class="dot" id="menuDot" hidden></span></button><small>Trend weight</small></div>
+    <button id="sync" type="button" hidden>↻ Sync</button>
+  </div>
   <div id="big">–</div>
   <div class="hrow">
     <div><b id="pace">–</b><span id="paceL">per week</span></div>
@@ -80,52 +106,88 @@ body{padding-bottom:84px}
   <button class="pri" id="save" type="button">Save</button>
 </section>
 
-<section id="hcCard" hidden>
-  <div id="hc">
-    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="20" style="fill:var(--teal)"/><path d="M20 30s-9-5.6-9-12a5 5 0 0 1 9-3 5 5 0 0 1 9 3c0 6.4-9 12-9 12z" fill="#fff"/></svg>
-    <p><b id="hcTitle">Connect to Google Health</b><span id="hcText">Through Health Connect, weigh-ins from your scale, Fitbit or Google Fit come in automatically.</span></p>
-    <button class="pri" id="hcBtn" type="button">Connect</button>
-  </div>
-</section>
-
-<section id="histCard" hidden>
-  <h2>Only the last month?</h2>
-  <p class="note" id="histText">Health Connect only shares weigh-ins from 30 days before you connected, unless you also allow access to past data.</p>
-  <button class="pri" id="histBtn" type="button">Allow past data</button>
-</section>
-
 <section>
   <div class="chips" id="chips">
     <button data-d="30" type="button">30 d</button><button data-d="90" type="button" class="on">90 d</button><button data-d="365" type="button">1 year</button><button data-d="0" type="button">All</button>
   </div>
   <svg id="chart" role="img" aria-label="Chart of your weight and trend"></svg>
+  <p class="note" id="zoomHint">Pinch to zoom, drag sideways to scroll, double-tap to go back.</p>
   <p class="note" id="params"></p>
 </section>
 
-<section>
-  <h2>Weigh-ins</h2>
-  <div id="empty">No weigh-ins yet. Weigh yourself every morning at the same time, after the bathroom and before eating.</div>
-  <ul id="list"></ul>
-  <button class="sec" id="more" type="button" hidden>Show more</button>
-</section>
+<div id="scrim"></div>
+<nav id="drawer" aria-label="Menu">
+  <h1>Weight trend</h1>
+  <button class="nav" data-page="list" type="button"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>Weigh-ins</button>
+  <button class="nav" data-page="trend" type="button"><svg viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>Trend settings</button>
+  <button class="nav" data-page="health" type="button"><svg viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>Health Connect<span class="dot" id="navHealthDot" hidden></span></button>
+  <button class="nav" data-page="data" type="button"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Import and export</button>
+  <button class="nav" data-page="debug" type="button"><svg viewBox="0 0 24 24"><path d="M9 7h6a3 3 0 0 1 3 3v4a6 6 0 0 1-12 0v-4a3 3 0 0 1 3-3zM9 7a3 3 0 0 1 6 0M12 12v8M3 13h3M18 13h3M4 7l2.5 2M20 7l-2.5 2M4 20l2.5-2.5M20 20l-2.5-2.5"/></svg>Debug</button>
+</nav>
 
-<section>
-  <details>
-    <summary>Settings and data</summary>
-    <div class="set">
-      <div><label for="goal">Goal weight (kg)</label><input id="goal" type="text" inputmode="decimal" placeholder="e.g. 78"></div>
-      <label class="chk"><input id="auto" type="checkbox" checked> Estimate noise settings from my data automatically (from 30 weigh-ins)</label>
-      <div>
-        <label for="csv">Import: paste one weigh-in per line (date, weight)</label>
-        <textarea id="csv" rows="4" placeholder="2026-12-01, 84.6&#10;2026-12-02; 84.3"></textarea>
-        <div class="row" style="margin-top:8px"><button class="sec" id="imp" type="button">Import</button><button class="sec" id="exp" type="button">Export as CSV</button></div>
-      </div>
-      <div class="row"><button class="sec dng" id="wipe" type="button">Delete all weigh-ins</button></div>
-      <p class="note" id="hcNote">Your weigh-ins stay on this device.</p>
-      <div class="row" id="hcSet" hidden><button class="sec" id="hcOpen" type="button">Health Connect settings</button></div>
+<div class="page" id="page-list" hidden>
+  <div class="bar"><button class="back" type="button" aria-label="Back">←</button><h1>Weigh-ins</h1></div>
+  <section>
+    <div id="empty">No weigh-ins yet. Weigh yourself every morning at the same time, after the bathroom and before eating.</div>
+    <ul id="list"></ul>
+    <button class="sec" id="more" type="button" hidden>Show more</button>
+  </section>
+</div>
+
+<div class="page" id="page-trend" hidden>
+  <div class="bar"><button class="back" type="button" aria-label="Back">←</button><h1>Trend settings</h1></div>
+  <section class="set">
+    <div><label for="goal">Goal weight (kg)</label><input id="goal" type="text" inputmode="decimal" placeholder="e.g. 78"></div>
+    <div><label for="mode">Trend line</label>
+      <select id="mode"><option value="smooth">Smoothed in hindsight</option><option value="filter">Live (as on the day)</option></select>
     </div>
-  </details>
-</section>
+  </section>
+  <section class="set">
+    <label class="chk"><input id="auto" type="checkbox" checked> Estimate the settings below from my data (from 30 weigh-ins)</label>
+    <div id="sliders"></div>
+    <div class="row"><button class="sec" id="reset" type="button">Back to defaults</button></div>
+  </section>
+</div>
+
+<div class="page" id="page-health" hidden>
+  <div class="bar"><button class="back" type="button" aria-label="Back">←</button><h1>Health Connect</h1></div>
+  <section id="hcCard" hidden>
+    <div id="hc">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="20" style="fill:var(--teal)"/><path d="M20 30s-9-5.6-9-12a5 5 0 0 1 9-3 5 5 0 0 1 9 3c0 6.4-9 12-9 12z" fill="#fff"/></svg>
+      <p><b id="hcTitle">Connect to Google Health</b><span id="hcText">Through Health Connect, weigh-ins from your scale, Fitbit or Google Fit come in automatically.</span></p>
+      <button class="pri" id="hcBtn" type="button">Connect</button>
+    </div>
+  </section>
+  <section id="histCard" hidden>
+    <h2>Only the last month?</h2>
+    <p class="note" id="histText">Health Connect only shares weigh-ins from 30 days before you connected, unless you also allow access to past data.</p>
+    <button class="pri" id="histBtn" type="button">Allow past data</button>
+  </section>
+  <section class="set">
+    <p class="note" id="hcNote">Your weigh-ins stay on this device.</p>
+    <div class="row" id="hcSet" hidden><button class="sec" id="hcSyncNow" type="button">Sync now</button><button class="sec" id="hcOpen" type="button">Health Connect settings</button></div>
+  </section>
+</div>
+
+<div class="page" id="page-data" hidden>
+  <div class="bar"><button class="back" type="button" aria-label="Back">←</button><h1>Import and export</h1></div>
+  <section class="set">
+    <div>
+      <label for="csv">Import: paste one weigh-in per line (date, weight)</label>
+      <textarea id="csv" rows="6" placeholder="2026-12-01, 84.6&#10;2026-12-02; 84.3"></textarea>
+      <div class="row" style="margin-top:8px"><button class="sec" id="imp" type="button">Import</button><button class="sec" id="exp" type="button">Export as CSV</button></div>
+    </div>
+    <div class="row"><button class="sec dng" id="wipe" type="button">Delete all weigh-ins</button></div>
+  </section>
+</div>
+
+<div class="page" id="page-debug" hidden>
+  <div class="bar"><button class="back" type="button" aria-label="Back">←</button><h1>Debug</h1></div>
+  <section>
+    <pre id="dbg"></pre>
+    <div class="row"><button class="sec" id="dbgCopy" type="button">Share debug info</button><button class="sec" id="dbgEst" type="button">Estimate again</button><button class="sec" id="dbgSync" type="button">Sync again</button></div>
+  </section>
+</div>
 
 <div id="toast" role="status"><span id="toastT"></span><button id="toastB" type="button"></button></div>
 
@@ -147,7 +209,9 @@ const store = {
 const readJson = (k, d) => { try { return JSON.parse(store.get(k)) ?? d; } catch (e) { return d; } };
 
 let items = readJson("measurements", []); // [{id, t, w}]
-let settings = Object.assign({ goal: null, auto: true, range: 90, est: null, estN: 0, hidden: [], lastSync: 0 }, readJson("settings", {}));
+let settings = Object.assign({ goal: null, auto: true, range: 90, est: null, estN: 0, estV: 0, hidden: [], lastSync: 0, mode: "smooth", manual: {} }, readJson("settings", {}));
+/** Bump when the estimate changes, so a cached estimate from an older version is recomputed. */
+const EST_VERSION = 2;
 let shown = 30;
 let lastRes = null;
 
@@ -166,25 +230,32 @@ const toData = (list) => list.map((m) => ({ time: m.t, weight: m.w }));
 // ---------- Trend ----------
 const usesEstimate = () => settings.auto && items.length >= 30;
 
+/** The settings from the sliders (defaults where not set). */
+const manualParams = () => ({ ...DEFAULT_PARAMS, ...settings.manual });
+
 function params() {
-  if (!usesEstimate()) return DEFAULT_PARAMS;
-  if (!settings.est || settings.estN !== items.length) {
+  const manual = manualParams();
+  if (!usesEstimate()) return manual;
+  if (!settings.est || settings.estN !== items.length || settings.estV !== EST_VERSION) {
     settings.est = estimateParams(toData(items));
-    settings.estN = items.length; persist();
+    settings.estN = items.length; settings.estV = EST_VERSION; persist();
   }
-  return settings.est;
+  // The outlier filter is always the user's choice; the noise settings come from the estimate.
+  return { ...settings.est, outlierThreshold: manual.outlierThreshold };
 }
 
 function render() {
   items.sort((a, b) => a.t - b.t);
   const data = toData(items);
   const p = params();
-  const res = computeTrend(data, { params: p, mode: "smooth" });
+  const res = computeTrend(data, { params: p, mode: settings.mode });
   lastRes = res;
   renderHeader(res, data, p);
   renderParamsNote(p);
   drawChart(res);
   renderList(res);
+  renderTrendSettings(p);
+  if (currentPage === "debug") renderDebug();
 }
 
 // ---------- Header ----------
@@ -235,16 +306,31 @@ function drawChart(res) {
   const { pts, t0, t1 } = chartWindow(all);
   const { lo, hi } = weightRange(pts);
   const g = chartGeometry(W, H, t0, t1, lo, hi);
-  svg.innerHTML = yGrid(g) + xLabels(g) + goalLine(g) + band(pts, g) + dots(pts, g) + trendLine(pts, g) + lastDot(pts, g);
+  const data = band(pts, g) + dots(pts, g) + trendLine(pts, g) + lastDot(pts, g);
+  svg.innerHTML = yGrid(g) + xLabels(g) + goalLine(g) + plotClip(g) + `<g clip-path="url(#plot)">${data}</g>`;
 }
 
-/** The points inside the chosen range (30 d, 90 d, 1 year or all) and the time span to draw. */
+/** The points to draw and the time span: the zoomed view if there is one, else the chosen range. */
 function chartWindow(all) {
+  return view ? zoomedWindow(all, clampView(view.t0, view.t1, all)) : rangeWindow(all);
+}
+
+/** The chosen range (30 d, 90 d, 1 year or all). */
+function rangeWindow(all) {
   const end = Math.max(Date.now(), all[all.length - 1].time);
   const from = settings.range ? end - settings.range * DAY : all[0].time;
   let pts = all.filter((p) => p.time >= from);
   if (!pts.length) pts = all.slice(-1);
   return { pts, t0: Math.min(from, pts[0].time), t1: end };
+}
+
+/** Points inside the view plus one on each side, so the lines run on to the edge (they are clipped there). */
+function zoomedWindow(all, w) {
+  let i0 = all.findIndex((p) => p.time >= w.t0);
+  if (i0 < 0) i0 = all.length;
+  let i1 = i0;
+  while (i1 < all.length && all[i1].time <= w.t1) i1++;
+  return { pts: all.slice(Math.max(0, i0 - 1), Math.min(all.length, i1 + 1)), t0: w.t0, t1: w.t1 };
 }
 
 /** Weight axis: all weigh-ins and the trend band (outliers left out), plus the goal when it is near. */
@@ -256,12 +342,19 @@ function weightRange(pts) {
   return { lo, hi };
 }
 
+const PAD = { L: 36, R: 10, T: 10, B: 24 };
+
 function chartGeometry(W, H, t0, t1, lo, hi) {
-  const L = 36, R = 10, T = 10, B = 24;
+  const { L, R, T, B } = PAD;
   const x = (t) => L + (t - t0) / Math.max(t1 - t0, 1) * (W - L - R);
   const y = (v) => T + (hi - v) / (hi - lo) * (H - T - B);
   const cy = (v) => Math.max(T, Math.min(H - B, y(v)));
   return { W, H, L, R, T, B, t0, t1, lo, hi, x, y, cy };
+}
+
+/** Keeps the band, dots and lines inside the plot area. */
+function plotClip(g) {
+  return `<defs><clipPath id="plot"><rect x="${g.L}" y="0" width="${g.W - g.L - g.R + 6}" height="${g.H - g.B + 6}"/></clipPath></defs>`;
 }
 
 function yGrid(g) {
@@ -285,7 +378,8 @@ function xLabels(g) {
   const ticks = timeTicks(g.t0, g.t1);
   const every = Math.ceil(ticks.length / Math.max(1, Math.floor((g.W - g.L) / 60)));
   let s = "";
-  ticks.forEach(([t, lab], i) => { if (i % every === 0) s += `<text x="${g.x(t)}" y="${g.H - 6}" text-anchor="middle">${lab}</text>`; });
+  const fits = (x) => x >= g.L + 12 && x <= g.W - 18; // no labels cut off at the edges when zoomed in
+  ticks.forEach(([t, lab], i) => { if (i % every === 0 && fits(g.x(t))) s += `<text x="${g.x(t)}" y="${g.H - 6}" text-anchor="middle">${lab}</text>`; });
   return s;
 }
 
@@ -382,6 +476,261 @@ function toCsv(points) {
   }).join("\n");
 }
 
+// ---------- Trend settings ----------
+const SLIDERS = [
+  { key: "measurementSd", label: "Scale noise", lo: 0.2, hi: 1.5, log: true, fmt: (v) => `± ${nf(v, 2)} kg`,
+    hint: "How much your scale jumps from day to day. Higher: a calmer trend line." },
+  { key: "levelSd", label: "Weight changes", lo: 0.005, hi: 0.5, log: true, fmt: (v) => nf(v, 3),
+    hint: "How fast your real weight may move by itself. Higher: the trend follows new weigh-ins faster." },
+  { key: "slopeSd", label: "Pace changes", lo: 0.0003, hi: 0.03, log: true, fmt: (v) => nf(v * 1000, 2),
+    hint: "How fast your pace (kg per week) may change. Higher: the pace reacts faster." },
+  { key: "outlierThreshold", label: "Outlier filter", lo: 2, hi: 8, log: false, fmt: (v) => `${nf(v, 1)} sd`,
+    hint: "Weigh-ins further than this from the trend are ignored. Lower: stricter." },
+];
+const SLIDER_STEPS = 1000;
+
+/** Slider position (0–1000) ↔ value; the noise settings use a log scale. */
+function sliderPos(d, v) {
+  const f = d.log ? Math.log(v / d.lo) / Math.log(d.hi / d.lo) : (v - d.lo) / (d.hi - d.lo);
+  return Math.round(Math.min(1, Math.max(0, f)) * SLIDER_STEPS);
+}
+function sliderValue(d, pos) {
+  const f = pos / SLIDER_STEPS;
+  return d.log ? d.lo * Math.pow(d.hi / d.lo, f) : d.lo + f * (d.hi - d.lo);
+}
+
+function buildSliders() {
+  $("sliders").innerHTML = SLIDERS.map((d) => `<div class="sl"><label for="sl-${d.key}">${d.label} <b id="v-${d.key}"></b></label>`
+    + `<input type="range" id="sl-${d.key}" data-key="${d.key}" min="0" max="${SLIDER_STEPS}"><p class="note">${d.hint}</p></div>`).join("");
+}
+
+/** Show the settings in use (the estimate, when on) on the sliders. */
+function renderTrendSettings(p) {
+  for (const d of SLIDERS) {
+    $(`sl-${d.key}`).value = sliderPos(d, p[d.key]);
+    $(`v-${d.key}`).textContent = d.fmt(p[d.key]);
+  }
+  $("auto").checked = settings.auto;
+  $("mode").value = settings.mode;
+}
+
+/** Moving a noise slider switches the estimate off, starting from the values that were in use. */
+function onSlider(e) {
+  const d = SLIDERS.find((x) => x.key === e.target.dataset.key); if (!d) return;
+  if (d.key !== "outlierThreshold" && usesEstimate()) {
+    const p = params();
+    settings.manual = { ...settings.manual, measurementSd: p.measurementSd, levelSd: p.levelSd, slopeSd: p.slopeSd };
+    settings.auto = false;
+  }
+  settings.manual = { ...settings.manual, [d.key]: sliderValue(d, +e.target.value) };
+  commit();
+}
+
+function resetTrendSettings() {
+  settings.manual = {}; settings.auto = true; settings.mode = "smooth"; commit();
+  toast("Trend settings back to the defaults.");
+}
+
+// ---------- Side menu and pages ----------
+let currentPage = null;
+
+function openDrawer() { $("drawer").classList.add("on"); $("scrim").classList.add("on"); }
+function closeDrawer() { $("drawer").classList.remove("on"); $("scrim").classList.remove("on"); }
+const drawerOpen = () => $("drawer").classList.contains("on");
+
+function openPage(name) {
+  closeDrawer();
+  if (currentPage) $(`page-${currentPage}`).hidden = true;
+  currentPage = name;
+  $(`page-${name}`).hidden = false;
+  $(`page-${name}`).scrollTop = 0;
+  if (name === "debug") renderDebug();
+}
+
+function closePage() {
+  if (!currentPage) return;
+  $(`page-${currentPage}`).hidden = true;
+  currentPage = null;
+}
+
+function onNav(e) { const b = e.target.closest(".nav"); if (b) openPage(b.dataset.page); }
+
+// ---------- Debug ----------
+const errors = []; // the last JavaScript errors, newest last
+function logError(msg) { errors.push(`${new Date().toLocaleTimeString()} ${msg}`); if (errors.length > 8) errors.shift(); }
+addEventListener("error", (e) => logError(`${e.message} (line ${e.lineno})`));
+addEventListener("unhandledrejection", (e) => logError(`Promise: ${e.reason}`));
+let lastDuplicates = 0;
+
+function appInfo() {
+  try { return window.Android && Android.appInfo ? JSON.parse(Android.appInfo()) : null; } catch (e) { return null; }
+}
+
+const dateText = (ms) => new Date(ms).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
+function countBy(list, key) {
+  const m = new Map();
+  for (const x of list) m.set(key(x), (m.get(key(x)) || 0) + 1);
+  return [...m].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(", ");
+}
+
+function debugApp() {
+  const a = appInfo();
+  return a ? `App ${a.version} (${a.code}) · Android ${a.release} (SDK ${a.sdk}) · ${a.device}` : `Browser · ${navigator.userAgent}`;
+}
+
+function debugHealth() {
+  return `Health Connect: ${hcState} · past data: ${histState} · last sync: ${settings.lastSync ? dateText(settings.lastSync) : "never"}`
+    + ` · duplicates merged at last sync: ${lastDuplicates}`;
+}
+
+function debugWeighIns() {
+  if (!items.length) return "Weigh-ins: none";
+  const ws = items.map((m) => m.w), times = new Set();
+  let sameTime = 0;
+  for (const m of items) { if (times.has(m.t)) sameTime++; times.add(m.t); }
+  return [
+    `Weigh-ins: ${items.length} (app ${items.filter((m) => m.src !== "hc").length}, Health Connect ${items.filter((m) => m.src === "hc").length}, waiting ${items.filter((m) => m.pending).length}) · hidden ${settings.hidden.length}`,
+    `Sources: ${countBy(items, (m) => (m.src === "hc" ? sourceName(m.origin) : "this app (local)"))}`,
+    `Period: ${dateText(items[0].t)} – ${dateText(items[items.length - 1].t)} · same time twice: ${sameTime}`,
+    `Weight: ${nf(Math.min(...ws))} – ${nf(Math.max(...ws))} kg`,
+  ].join("\n");
+}
+
+function debugTrend() {
+  if (!lastRes) return "Trend: not computed";
+  const p = lastRes.params, pts = lastRes.points, last = pts[pts.length - 1];
+  const out = pts.filter((x) => x.outlier).length;
+  const bad = pts.filter((x) => !Number.isFinite(x.trend) || !Number.isFinite(x.trendSd)).length;
+  return [
+    `Trend: ${usesEstimate() ? `estimated from ${settings.estN} weigh-ins (v${settings.estV})` : "manual settings"} · line: ${settings.mode}`,
+    `Settings: scale ± ${p.measurementSd.toFixed(3)} kg · weight ${p.levelSd.toPrecision(3)} · pace ${p.slopeSd.toPrecision(3)} · outliers > ${p.outlierThreshold} sd`,
+    `Outliers: ${out} of ${pts.length} (${pts.length ? Math.round(out / pts.length * 100) : 0}%) · log-likelihood ${lastRes.logLikelihood.toFixed(1)} · not a number: ${bad}`,
+    last ? `Now: ${last.trend.toFixed(2)} ± ${last.trendSd.toFixed(2)} kg · pace ${last.slopePerWeek.toFixed(3)} ± ${last.slopeSdPerWeek.toFixed(3)} kg/week` : "Now: –",
+  ].join("\n");
+}
+
+function debugChart() {
+  const svg = $("chart");
+  const line = svg.querySelector("polyline");
+  const n = line ? line.getAttribute("points").split(" ").length : 0;
+  return `Chart: ${svg.clientWidth}×${svg.clientHeight} px · range ${settings.range || "all"} · zoom ${view ? `${dateText(view.t0)} – ${dateText(view.t1)}` : "off"} · trend line points ${n}`;
+}
+
+function debugText() {
+  return [debugApp(), debugHealth(), debugWeighIns(), debugTrend(), debugChart(),
+    `Errors: ${errors.length ? "\n  " + errors.join("\n  ") : "none"}`].join("\n\n");
+}
+
+function renderDebug() { $("dbg").textContent = debugText(); }
+
+function shareDebug() {
+  const txt = debugText();
+  if (window.Android) Android.share(txt);
+  else navigator.clipboard?.writeText(txt).then(() => toast("Debug info copied."), () => toast("Copying failed."));
+}
+
+function estimateAgain() { settings.est = null; commit(); toast("Settings estimated again."); }
+
+// ---------- Chart zoom: pinch, drag, double-tap ----------
+const MIN_SPAN = 7 * DAY;
+let view = null; // { t0, t1 } after zooming or scrolling by hand; null = the chosen range
+const pointers = new Map(); // pointerId → { x, y }
+let gestureStart = null; // { win, pts } when the current gesture (or its last change of fingers) began
+let drawQueued = false;
+
+/** Keep the view at least a week wide, no wider than all data, and inside the data. */
+function clampView(t0, t1, all) {
+  const lo = all[0].time, hi = Math.max(Date.now(), all[all.length - 1].time);
+  const span = Math.min(Math.max(t1 - t0, MIN_SPAN), Math.max(hi - lo, MIN_SPAN));
+  if (t0 < lo) t0 = lo;
+  if (t0 + span > hi) t0 = hi - span;
+  return { t0, t1: t0 + span };
+}
+
+function setView(t0, t1) {
+  if (!lastRes || !lastRes.points.length) return;
+  view = clampView(t0, t1, lastRes.points);
+  syncChips();
+  if (drawQueued) return;
+  drawQueued = true;
+  requestAnimationFrame(() => { drawQueued = false; drawChart(lastRes); });
+}
+
+function resetView() { view = null; syncChips(); if (lastRes) drawChart(lastRes); }
+
+/** The time span on screen right now. */
+function currentWindow() {
+  const { t0, t1 } = chartWindow(lastRes.points);
+  return { t0, t1 };
+}
+
+const plotWidth = () => $("chart").clientWidth - PAD.L - PAD.R;
+/** Horizontal position inside the plot area, from 0 (left) to 1 (right). */
+const plotFraction = (clientX) => (clientX - $("chart").getBoundingClientRect().left - PAD.L) / plotWidth();
+
+function startGesture() {
+  gestureStart = { win: currentWindow(), pts: [...pointers.values()].map((p) => ({ ...p })) };
+}
+
+/** One finger: move the window by as much time as the finger moved. */
+function pan(start, cur) {
+  const span = start.win.t1 - start.win.t0;
+  const shift = -(cur[0].x - start.pts[0].x) / plotWidth() * span;
+  setView(start.win.t0 + shift, start.win.t1 + shift);
+}
+
+/** Two fingers: scale around the point between them, which also follows the fingers. */
+function pinch(start, cur) {
+  const dist = (a, b) => Math.max(Math.abs(a.x - b.x), 20);
+  const span = start.win.t1 - start.win.t0;
+  const newSpan = span * dist(start.pts[0], start.pts[1]) / dist(cur[0], cur[1]);
+  const anchor = start.win.t0 + plotFraction((start.pts[0].x + start.pts[1].x) / 2) * span;
+  const t0 = anchor - plotFraction((cur[0].x + cur[1].x) / 2) * newSpan;
+  setView(t0, t0 + newSpan);
+}
+
+function onPointerDown(e) {
+  if (!lastRes || !lastRes.points.length) return;
+  $("chart").setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  startGesture();
+}
+
+function onPointerMove(e) {
+  if (!pointers.has(e.pointerId) || !gestureStart) return;
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  const cur = [...pointers.values()];
+  if (cur.length === 1 && gestureStart.pts.length === 1) pan(gestureStart, cur);
+  else if (cur.length >= 2 && gestureStart.pts.length >= 2) pinch(gestureStart, cur);
+}
+
+function onPointerUp(e) {
+  pointers.delete(e.pointerId);
+  if (pointers.size) startGesture(); else gestureStart = null;
+}
+
+/** Trackpad pinch (and Ctrl + scroll) on a computer. */
+function onWheel(e) {
+  if (!e.ctrlKey || !lastRes || !lastRes.points.length) return;
+  e.preventDefault();
+  const win = currentWindow(), span = win.t1 - win.t0;
+  const anchor = win.t0 + plotFraction(e.clientX) * span;
+  const newSpan = span * Math.exp(e.deltaY * 0.01);
+  const t0 = anchor - plotFraction(e.clientX) * newSpan;
+  setView(t0, t0 + newSpan);
+}
+
+function bindChartGestures() {
+  const svg = $("chart");
+  svg.addEventListener("pointerdown", onPointerDown);
+  svg.addEventListener("pointermove", onPointerMove);
+  svg.addEventListener("pointerup", onPointerUp);
+  svg.addEventListener("pointercancel", onPointerUp);
+  svg.addEventListener("dblclick", resetView);
+  svg.addEventListener("wheel", onWheel, { passive: false });
+}
+
 // ---------- Actions ----------
 function saveWeighIn() {
   const w = num($("w").value);
@@ -451,9 +800,9 @@ function wipeLocal() {
 
 function selectRange(e) {
   const b = e.target.closest("button"); if (!b) return;
-  settings.range = +b.dataset.d; persist(); syncChips(); drawChart(lastRes);
+  settings.range = +b.dataset.d; view = null; persist(); syncChips(); drawChart(lastRes);
 }
-function syncChips() { for (const b of $("chips").children) b.classList.toggle("on", +b.dataset.d === settings.range); }
+function syncChips() { for (const b of $("chips").children) b.classList.toggle("on", !view && +b.dataset.d === settings.range); }
 
 function setGoal() { const g = num($("goal").value); settings.goal = validWeight(g) ? g : null; commit(); }
 
@@ -464,8 +813,20 @@ function bindEvents() {
   $("list").addEventListener("click", (e) => { const b = e.target.closest(".x"); if (b) deleteWeighIn(b.dataset.id); });
   $("more").addEventListener("click", () => { shown += 50; render(); });
   $("chips").addEventListener("click", selectRange);
+  bindChartGestures();
   $("goal").addEventListener("change", setGoal);
   $("auto").addEventListener("change", () => { settings.auto = $("auto").checked; commit(); });
+  $("mode").addEventListener("change", () => { settings.mode = $("mode").value; commit(); });
+  $("sliders").addEventListener("input", onSlider);
+  $("reset").addEventListener("click", resetTrendSettings);
+  $("menuBtn").addEventListener("click", openDrawer);
+  $("scrim").addEventListener("click", closeDrawer);
+  $("drawer").addEventListener("click", onNav);
+  for (const b of document.querySelectorAll(".page .back")) b.addEventListener("click", closePage);
+  $("hcSyncNow").addEventListener("click", hcSync);
+  $("dbgCopy").addEventListener("click", shareDebug);
+  $("dbgEst").addEventListener("click", estimateAgain);
+  $("dbgSync").addEventListener("click", hcSync);
   $("imp").addEventListener("click", importCsv);
   $("exp").addEventListener("click", exportCsv);
   $("wipe").addEventListener("click", wipeLocal);
@@ -474,7 +835,13 @@ function bindEvents() {
   $("hcOpen").addEventListener("click", () => Android.hcOpenSettings && Android.hcOpenSettings());
   $("sync").addEventListener("click", hcSync);
 }
-window.onBack = () => { if ($("toast").style.display === "flex") { hideToast(); return true; } return false; };
+/** Android back button: close the toast, then a page, then the menu; otherwise leave the app. */
+window.onBack = () => {
+  if ($("toast").style.display === "flex") { hideToast(); return true; }
+  if (currentPage) { closePage(); return true; }
+  if (drawerOpen()) { closeDrawer(); return true; }
+  return false;
+};
 
 // ---------- Health Connect (Google Health) ----------
 const OWN = "com.weightlogger.app";
@@ -497,6 +864,10 @@ function hcRender() {
   renderHistoryCard(on);
   $("hcNote").textContent = hcNoteText(on);
   $("sync").textContent = syncing ? "Syncing…" : "↻ Sync";
+  const needsAction = !$("hcCard").hidden || !$("histCard").hidden;
+  $("menuDot").hidden = !needsAction;
+  $("navHealthDot").hidden = !needsAction;
+  if (currentPage === "debug") renderDebug();
 }
 
 /** Shown when connected but Health Connect still hides data older than 30 days. */
@@ -540,8 +911,27 @@ function hcConnect() {
 /** Health Connect records → list items, without the ones hidden by the user. */
 function toHealthItems(list) {
   const hidden = new Set(settings.hidden);
-  return list.filter((r) => !hidden.has(r.id) && validWeight(r.w))
+  const all = list.filter((r) => !hidden.has(r.id) && validWeight(r.w))
     .map((r) => ({ id: "hc:" + r.id, hcId: r.id, t: r.t, w: Math.round(r.w * 100) / 100, src: "hc", origin: r.origin }));
+  return withoutDuplicates(all);
+}
+
+/**
+ * The same weigh-in often arrives twice (for example from Fitbit and from Google Fit).
+ * Duplicates make the trend think your scale has almost no noise, so keep one per weigh-in:
+ * the same weight (within 0.15 kg) within 10 minutes.
+ */
+/** Is there a weigh-in with (almost) the same weight in the 10 minutes before m? kept is sorted by time. */
+function isDuplicate(kept, m) {
+  for (let i = kept.length - 1; i >= 0 && m.t - kept[i].t < 10 * 60000; i--) if (Math.abs(kept[i].w - m.w) < 0.15) return true;
+  return false;
+}
+
+function withoutDuplicates(list) {
+  const sorted = [...list].sort((a, b) => a.t - b.t), kept = [];
+  for (const m of sorted) if (!isDuplicate(kept, m)) kept.push(m);
+  lastDuplicates = list.length - kept.length;
+  return kept;
 }
 
 /** Local weigh-ins, minus those already in Health Connect (same weight within 30 minutes). */
@@ -558,7 +948,7 @@ window.onHealthData = (list) => {
   const added = hc.length - before - justInserted; justInserted = 0;
   if (added > 0) toast(`${added} new ${added === 1 ? "weigh-in" : "weigh-ins"} from Health Connect.`);
 };
-window.onHealthError = (msg) => { syncing = false; hcRender(); toast(msg); };
+window.onHealthError = (msg) => { syncing = false; logError(`Health Connect: ${msg}`); hcRender(); toast(msg); };
 window.onHealthStatus = (st) => { hcState = st; histState = readHistoryStatus(); hcRender(); if (hcConnected()) hcSync(); else toast("No access to your weight in Health Connect."); };
 window.onHealthInserted = (localId, ok) => {
   const m = items.find((x) => x.id === localId);
@@ -605,6 +995,7 @@ function fillSettings() {
 }
 
 function start() {
+  buildSliders();
   applyThemeColors();
   darkQuery.addEventListener("change", applyThemeColors);
   $("t").value = localInputValue(Date.now());

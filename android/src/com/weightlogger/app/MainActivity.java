@@ -114,6 +114,22 @@ public class MainActivity extends Activity {
         });
     }
 
+    /** App version and device, for the debug page. */
+    private String appInfoJson() {
+        try {
+            android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("version", pi.versionName);
+            o.put("code", pi.versionCode);
+            o.put("release", Build.VERSION.RELEASE);
+            o.put("sdk", Build.VERSION.SDK_INT);
+            o.put("device", Build.MANUFACTURER + " " + Build.MODEL);
+            return o.toString();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     // ---------- Actions started from the page (always on the UI thread) ----------
 
     private void shareText(String text) {
@@ -153,6 +169,9 @@ public class MainActivity extends Activity {
                 public void run() { shareText(text); }
             });
         }
+
+        @JavascriptInterface
+        public String appInfo() { return appInfoJson(); }
 
         @JavascriptInterface
         public String themeColors() { return ThemeColors.json(MainActivity.this); }
