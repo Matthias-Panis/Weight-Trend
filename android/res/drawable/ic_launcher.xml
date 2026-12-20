@@ -1,9 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Icon below Android 8: the scale mark on a fixed dark blue rounded square. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
-  <path android:fillColor="#0D7680" android:pathData="M24,2a22,22 0 1,0 0.01,0z"/>
-  <path android:strokeColor="#FFE3DC" android:strokeWidth="1" android:fillColor="#00000000"
-      android:pathData="M10,30 L15,26 L19,31 L24,22 L28,27 L33,18 L38,21"/>
-  <path android:strokeColor="#FFFFFF" android:strokeWidth="3.2" android:strokeLineCap="round" android:fillColor="#00000000"
-      android:pathData="M10,32 C17,30 22,26 27,23 C31,21 34,19 38,17"/>
+    android:width="48dp" android:height="48dp" android:viewportWidth="108" android:viewportHeight="108">
+  <path android:fillColor="#1E2A4A" android:pathData="M30,4 L78,4 A26,26 0 0,1 104,30 L104,78 A26,26 0 0,1 78,104 L30,104 A26,26 0 0,1 4,78 L4,30 A26,26 0 0,1 30,4 Z"/>
+  <group android:pivotX="54" android:pivotY="54" android:scaleX="0.95" android:scaleY="0.95">
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="5" android:fillColor="#00000000"
+        android:pathData="M41,25 L67,25 A16,16 0 0,1 83,41 L83,67 A16,16 0 0,1 67,83 L41,83 A16,16 0 0,1 25,67 L25,41 A16,16 0 0,1 41,25 Z"/>
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="5.5" android:strokeLineCap="round" android:fillColor="#00000000"
+        android:pathData="M36,64 C46,60 52,52 60,50 S68,46 72,44"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M54,32.8 a3.2,3.2 0 1,0 0.01,0 z"/>
+  </group>
 </vector>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The scale mark on the adaptive icon: a scale seen from above with the trend curve on it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+  <group android:pivotX="54" android:pivotY="54" android:scaleX="0.82" android:scaleY="0.82">
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="5" android:fillColor="#00000000"
+        android:pathData="M41,25 L67,25 A16,16 0 0,1 83,41 L83,67 A16,16 0 0,1 67,83 L41,83 A16,16 0 0,1 25,67 L25,41 A16,16 0 0,1 41,25 Z"/>
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="5.5" android:strokeLineCap="round" android:fillColor="#00000000"
+        android:pathData="M36,64 C46,60 52,52 60,50 S68,46 72,44"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M54,32.8 a3.2,3.2 0 1,0 0.01,0 z"/>
+  </group>
+</vector>
