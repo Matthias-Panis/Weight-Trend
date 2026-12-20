@@ -1203,7 +1203,7 @@ const WHATIF_MAX_DAYS = 730;
  * Days until the goal for a plan that starts at a pace, or null when it is not reached within 2 years.
  * The deficit shrinks as you get lighter (core/energy.ts), so this is later than a straight line.
  */
-function daysToGoal(last, pace) {
+function planDaysToGoal(last, pace) {
   const d = planDaysTo(last.trend, kcalPerDay(pace), settings.goal);
   return d === null || d > WHATIF_MAX_DAYS ? null : d;
 }
@@ -1219,7 +1219,7 @@ function renderWhatIf(last) {
   $("whatIfStickK").textContent = `${whatIfStick}%`;
   const card = (title, main, sub, one) => `<div${one ? ' class="one"' : ""}><small>${title}</small><b>${main}</b>${sub ? `<span>${sub}</span>` : ""}</div>`;
   if (settings.goal) {
-    const dPlan = daysToGoal(last, pace), dReal = daysToGoal(last, real);
+    const dPlan = planDaysToGoal(last, pace), dReal = planDaysToGoal(last, real);
     const when = (d) => d === null ? "Not reached" : dateLong(last.time + d * DAY);
     // not reached: say where the plan levels off, if it moves the right way at all
     const weeks = (d, pc) => {
@@ -1247,7 +1247,7 @@ function drawWhatIfChart(last, pace, real) {
   // end just after the later goal date, so the plan fills the chart instead of a flat tail
   let days = 84;
   if (goal) {
-    const d = daysToGoal(last, real) ?? daysToGoal(last, pace);
+    const d = planDaysToGoal(last, real) ?? planDaysToGoal(last, pace);
     days = d !== null ? Math.max(14, Math.ceil(d * 1.04) + 2) : 365; // not reached: a year, to show it level off
   }
   days = Math.min(days, WHATIF_MAX_DAYS);
@@ -1267,7 +1267,7 @@ function drawWhatIfChart(last, pace, real) {
   const pt = ([t, v]) => `${g.x(t)},${g.y(v)}`;
   const area = plan.map(pt).concat(stick.slice().reverse().map(pt));
   // dots where each line reaches the goal
-  const hit = (pc) => { const d = goal ? daysToGoal(last, pc) : null; return d === null || d > days ? "" : `<circle cx="${g.x(last.time + d * DAY)}" cy="${g.y(goal)}" r="5" fill="var(--card)" stroke="var(--tealtx)" stroke-width="2.5"/>`; };
+  const hit = (pc) => { const d = goal ? planDaysToGoal(last, pc) : null; return d === null || d > days ? "" : `<circle cx="${g.x(last.time + d * DAY)}" cy="${g.y(goal)}" r="5" fill="var(--card)" stroke="var(--tealtx)" stroke-width="2.5"/>`; };
   svg.innerHTML = yGrid(g) + xLabels(g) + goalLine(g)
     + `<line x1="${g.x(last.time)}" x2="${g.x(last.time)}" y1="${g.T}" y2="${g.H - g.B}" stroke="var(--line)" stroke-dasharray="3 3"/>`
     + `<polygon points="${area.join(" ")}" style="fill:var(--teal)" opacity=".25"/>`
