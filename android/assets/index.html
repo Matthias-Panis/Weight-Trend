@@ -34,7 +34,6 @@ h2{font-size:16px;font-weight:700;margin:0 0 12px;letter-spacing:.1px}
 .note{font-size:13px;line-height:1.45;color:var(--mute);margin:6px 0 0}
 
 /* New weigh-in */
-.add{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:10px}
 input,textarea,select{font:inherit;font-size:16px;width:100%;min-height:50px;padding:10px 14px;border:1.5px solid transparent;border-radius:14px;background:var(--field);color:var(--ink);outline:none;transition:border-color .15s,background .15s}
 input:focus,textarea:focus,select:focus{border-color:var(--teal);background:var(--card)}
 select{appearance:none;-webkit-appearance:none;padding-right:40px;background-image:linear-gradient(45deg,transparent 50%,var(--mute) 50%),linear-gradient(135deg,var(--mute) 50%,transparent 50%);background-position:calc(100% - 20px) 50%,calc(100% - 15px) 50%;background-size:5px 5px;background-repeat:no-repeat}
@@ -113,6 +112,18 @@ details summary{font-weight:700;font-size:16px;min-height:32px;cursor:pointer}
 #hc b{display:block;font-size:16px;color:var(--ink)}
 #hcBtn{grid-column:1/-1;margin-top:2px}
 
+/* New weigh-in sheet */
+#sheetScrim{position:fixed;inset:0;z-index:26;background:rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .2s}
+#sheetScrim.on{opacity:1;pointer-events:auto}
+#sheet{position:fixed;left:0;right:0;bottom:0;z-index:27;display:grid;gap:10px;padding:8px 18px calc(18px + env(safe-area-inset-bottom));background:var(--card);border-radius:28px 28px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.18);transform:translateY(105%);transition:transform .24s cubic-bezier(.2,.8,.2,1)}
+#sheet.on{transform:none}
+#sheet .grip{justify-self:center;width:40px;height:4px;border-radius:2px;background:var(--line);margin-bottom:4px}
+.sheetTop{display:flex;align-items:center;justify-content:space-between}
+.sheetTop h2{margin:0}
+#sheetClose{width:40px;height:40px;border:0;border-radius:50%;background:var(--field);color:var(--mute);font-size:16px}
+#sheet #w{min-height:72px;font-size:36px}
+#sheet .pri{margin-top:2px}
+
 /* Bottom tab bar */
 #tabbar{position:fixed;left:14px;right:14px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:25;display:flex;align-items:center;justify-content:space-around;height:64px;padding:0 6px;border-radius:999px;background:rgba(255,255,255,.9);border:1px solid var(--line);box-shadow:0 8px 30px rgba(0,0,0,.14);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
 .tab{position:relative;display:flex;align-items:center;justify-content:center;width:58px;height:48px;border:0;border-radius:999px;background:none;color:var(--ink);transition:background .15s,color .15s}
@@ -175,14 +186,6 @@ details summary{font-weight:700;font-size:16px;min-height:32px;cursor:pointer}
   </div>
 </header>
 
-<section>
-  <h2>New weigh-in</h2>
-  <div class="add">
-    <input id="w" type="text" inputmode="decimal" placeholder="kg" aria-label="Weight in kg" autocomplete="off">
-    <input id="t" type="datetime-local" aria-label="Time">
-  </div>
-  <button class="pri" id="save" type="button">Save</button>
-</section>
 
 <section>
   <div class="chips" id="chips">
@@ -314,6 +317,15 @@ details summary{font-weight:700;font-size:16px;min-height:32px;cursor:pointer}
   <button class="tab" data-tab="predict" type="button" aria-label="Predictions"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg></button>
   <button class="tab" data-tab="more" type="button" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="dot" id="menuDot" hidden></span></button>
 </nav>
+
+<div id="sheetScrim"></div>
+<div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
+  <div class="grip"></div>
+  <div class="sheetTop"><h2 id="sheetTitle">New weigh-in</h2><button id="sheetClose" type="button" aria-label="Close">✕</button></div>
+  <input id="w" type="text" inputmode="decimal" placeholder="kg" aria-label="Weight in kg" autocomplete="off">
+  <input id="t" type="datetime-local" aria-label="Time">
+  <button class="pri" id="save" type="button">Save</button>
+</div>
 
 <div id="toast" role="status"><span id="toastT"></span><button id="toastB" type="button"></button></div>
 
@@ -1002,15 +1014,33 @@ function markTab(tab) {
   for (const b of document.querySelectorAll(".tab")) b.classList.toggle("on", b.dataset.tab === tab);
 }
 
-/** Home closes any page; + goes home and puts the cursor in the weight field. */
+/** Home closes any page; + opens the new weigh-in sheet over whatever is on screen. */
 function onTab(e) {
   const b = e.target.closest(".tab"); if (!b) return;
   const tab = b.dataset.tab;
   if (TAB_PAGES.includes(tab)) { openPage(tab); return; }
+  if (tab === "add") { openSheet(); return; }
   if (currentPage) { $(`page-${currentPage}`).hidden = true; currentPage = null; }
   markTab("home");
   window.scrollTo({ top: 0, behavior: "smooth" });
-  if (tab === "add") setTimeout(() => $("w").focus(), 250);
+}
+
+// ---------- New weigh-in sheet ----------
+const sheetOpen = () => $("sheet").classList.contains("on");
+
+function openSheet() {
+  resetInput();
+  $("sheet").hidden = false;
+  $("sheetScrim").classList.add("on");
+  requestAnimationFrame(() => $("sheet").classList.add("on"));
+  setTimeout(() => $("w").focus(), 60);
+}
+
+function closeSheet() {
+  $("w").blur();
+  $("sheet").classList.remove("on");
+  $("sheetScrim").classList.remove("on");
+  setTimeout(() => { if (!sheetOpen()) $("sheet").hidden = true; }, 260);
 }
 
 function renderAbout() {
@@ -1206,6 +1236,7 @@ function saveWeighIn() {
   if (hcState === "granted") { m.pending = true; Android.hcInsert(m.id, t, m.w); }
   items.push(m); commit();
   resetInput();
+  closeSheet();
   const p = lastRes.points.find((q) => q.time === t);
   const undo = m.pending ? null : () => { items = items.filter((x) => x.id !== m.id); commit(); };
   toast(p && p.outlier ? `${nf(w)} kg saved, but it counts as an outlier.` : `${nf(w)} kg saved${m.pending ? " to Health Connect" : ""}.`, undo && "Undo", undo);
@@ -1274,6 +1305,8 @@ function setGoal() { const g = num($("goal").value); settings.goal = validWeight
 
 function bindEvents() {
   $("save").addEventListener("click", saveWeighIn);
+  $("sheetClose").addEventListener("click", closeSheet);
+  $("sheetScrim").addEventListener("click", closeSheet);
   $("w").addEventListener("keydown", (e) => { if (e.key === "Enter") $("save").click(); });
   $("w").addEventListener("focus", () => { if (!$("w").value) $("t").value = localInputValue(Date.now()); });
   $("list").addEventListener("click", (e) => { const b = e.target.closest(".x"); if (b) deleteWeighIn(b.dataset.id); });
@@ -1308,6 +1341,7 @@ function bindEvents() {
 /** Android back button: close the toast, then a page, then the menu; otherwise leave the app. */
 window.onBack = () => {
   if ($("toast").style.display === "flex") { hideToast(); return true; }
+  if (sheetOpen()) { closeSheet(); return true; }
   if (currentPage) { closePage(); return true; }
   return false;
 };
