@@ -10,17 +10,15 @@
 @supports (color:color-mix(in srgb,red,blue)){:root{--soft:color-mix(in srgb,var(--teal) 12%,transparent)}}
 [hidden]{display:none!important}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Roboto,system-ui,sans-serif;overflow-x:hidden;padding-bottom:84px;-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Roboto,system-ui,sans-serif;overflow-x:hidden;padding-bottom:110px;-webkit-font-smoothing:antialiased}
 b,.num{font-variant-numeric:tabular-nums}
 
 /* Header */
 header{position:relative;overflow:hidden;background:var(--header);color:#fff;padding:14px 20px 22px;border-radius:0 0 28px 28px}
 header::before{content:"";position:absolute;inset:-40% -30% auto auto;width:320px;height:320px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.16),rgba(255,255,255,0) 70%);pointer-events:none}
 header small{opacity:.85;font-size:14px;font-weight:500;letter-spacing:.2px}
-.top{position:relative;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.top{position:relative;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:36px}
 .ttl{display:flex;align-items:center;gap:6px}
-#menuBtn{position:relative;background:none;border:0;color:#fff;font-size:22px;width:44px;height:44px;margin-left:-10px;border-radius:50%}
-#menuBtn:active{background:rgba(255,255,255,.14)}
 .dot{position:absolute;top:8px;right:8px;width:9px;height:9px;border-radius:50%;background:#ff7aa0;box-shadow:0 0 0 2px var(--header)}
 #sync{background:rgba(255,255,255,.16);border:0;color:#fff;border-radius:999px;min-height:36px;padding:0 14px;font:inherit;font-size:13px;font-weight:600}
 #big{position:relative;font-size:60px;font-weight:700;line-height:1;letter-spacing:-2px;margin:10px 0 2px;font-variant-numeric:tabular-nums}
@@ -115,20 +113,33 @@ details summary{font-weight:700;font-size:16px;min-height:32px;cursor:pointer}
 #hc b{display:block;font-size:16px;color:var(--ink)}
 #hcBtn{grid-column:1/-1;margin-top:2px}
 
-/* Side menu */
-#scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}
-#scrim.on{opacity:1;pointer-events:auto}
-#drawer{position:fixed;top:0;bottom:0;left:0;width:min(310px,84vw);background:var(--card);transform:translateX(-102%);transition:transform .24s cubic-bezier(.2,.8,.2,1);z-index:21;padding:22px 12px;overflow:auto;border-radius:0 28px 28px 0;box-shadow:8px 0 32px rgba(0,0,0,.18)}
-#drawer.on{transform:none}
-#drawer h1{display:flex;align-items:center;gap:12px;font-size:19px;font-weight:700;margin:4px 12px 20px}
-#drawer h1::before{content:"";width:36px;height:36px;border-radius:11px;flex:none;background:var(--teal) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='20 20 68 68' fill='none' stroke='white' stroke-linecap='round'%3E%3Crect x='25' y='25' width='58' height='58' rx='16' stroke-width='5'/%3E%3Cpath d='M36 64C46 60 52 52 60 50S68 46 72 44' stroke-width='5.5'/%3E%3Ccircle cx='54' cy='36' r='3.2' fill='white' stroke='none'/%3E%3C/svg%3E") center/24px no-repeat}
-.nav{position:relative;display:flex;align-items:center;gap:16px;width:100%;min-height:54px;padding:0 16px;border:0;border-radius:999px;background:none;color:var(--ink);font-size:15.5px;font-weight:500;text-align:left}
+/* Bottom tab bar */
+#tabbar{position:fixed;left:14px;right:14px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:25;display:flex;align-items:center;justify-content:space-around;height:64px;padding:0 6px;border-radius:999px;background:rgba(255,255,255,.9);border:1px solid var(--line);box-shadow:0 8px 30px rgba(0,0,0,.14);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+.tab{position:relative;display:flex;align-items:center;justify-content:center;width:58px;height:48px;border:0;border-radius:999px;background:none;color:var(--ink);transition:background .15s,color .15s}
+.tab svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tab.on{background:var(--soft);color:var(--tealtx)}
+.tab.add{width:52px;height:52px;background:var(--teal);color:#fff;box-shadow:0 3px 10px rgba(0,0,0,.2)}
+.tab.add svg{stroke-width:2.6}
+.tab .dot{top:9px;right:13px;box-shadow:0 0 0 2px var(--card)}
+.brand{display:flex;align-items:center;gap:14px}
+.brand::before{content:"";width:44px;height:44px;border-radius:14px;flex:none;background:var(--teal) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='20 20 68 68' fill='none' stroke='white' stroke-linecap='round'%3E%3Crect x='25' y='25' width='58' height='58' rx='16' stroke-width='5'/%3E%3Cpath d='M36 64C46 60 52 52 60 50S68 46 72 44' stroke-width='5.5'/%3E%3Ccircle cx='54' cy='36' r='3.2' fill='white' stroke='none'/%3E%3C/svg%3E") center/28px no-repeat}
+.brand b{display:block;font-size:17px}
+.brand span{font-size:13px;color:var(--mute)}
+.menu{padding:6px}
+.menu .nav+.nav{margin-top:2px}
+
+/* Menu rows */
+.nav{position:relative;display:flex;align-items:center;gap:16px;width:100%;min-height:56px;padding:0 14px;border:0;border-radius:16px;background:none;color:var(--ink);font-size:15.5px;font-weight:500;text-align:left}
 .nav:active{background:var(--soft)}
 .nav svg{width:22px;height:22px;flex:none;fill:none;stroke:var(--tealtx);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.nav .dot{position:static;margin-left:auto;box-shadow:none}
+.nav .dot{position:static;margin-left:auto;margin-right:12px;box-shadow:none}
+.nav::after{content:"›";margin-left:auto;font-size:22px;line-height:1;color:var(--mute)}
+.nav:has(.dot:not([hidden]))::after{margin-left:0}
 
 /* Sub pages */
-.page{position:fixed;inset:0;background:var(--bg);overflow:auto;z-index:10;padding-bottom:84px}
+.page{position:fixed;inset:0;background:var(--bg);overflow:auto;z-index:10;padding-bottom:110px}
+.page.tabpage .back{display:none}
+.page.tabpage .bar{padding-left:18px}
 .bar{position:sticky;top:0;display:flex;align-items:center;gap:6px;background:var(--header);color:#fff;padding:10px 8px 12px;z-index:1;border-radius:0 0 22px 22px;box-shadow:0 2px 12px rgba(0,0,0,.12)}
 .bar h1{font-size:20px;font-weight:700;margin:0;letter-spacing:-.2px}
 .bar button{background:none;border:0;color:#fff;font-size:22px;width:44px;height:44px;border-radius:50%}
@@ -138,7 +149,7 @@ details summary{font-weight:700;font-size:16px;min-height:32px;cursor:pointer}
 #dbg{white-space:pre-wrap;word-break:break-word;font:12px/1.55 ui-monospace,monospace;margin:0 0 14px;color:var(--ink);background:var(--field);border-radius:14px;padding:12px}
 
 /* Toast */
-#toast{position:fixed;left:12px;right:12px;bottom:16px;background:#1f1d1c;color:#fff;border-radius:16px;padding:12px 16px;display:none;align-items:center;justify-content:space-between;gap:10px;box-shadow:0 8px 28px rgba(0,0,0,.28);z-index:30}
+#toast{position:fixed;left:12px;right:12px;bottom:calc(88px + env(safe-area-inset-bottom));background:#1f1d1c;color:#fff;border-radius:16px;padding:12px 16px;display:none;align-items:center;justify-content:space-between;gap:10px;box-shadow:0 8px 28px rgba(0,0,0,.28);z-index:30}
 #toast button{background:none;border:0;color:var(--toastlink);font-weight:700;min-height:36px}
 
 @media(prefers-color-scheme:dark){
@@ -147,14 +158,14 @@ details summary{font-weight:700;font-size:16px;min-height:32px;cursor:pointer}
   section{border:1px solid #1c1c1c}
   .chips button.on{background:#2a2a2a}
   #toast{background:#1c1c1c;border:1px solid var(--line)}
-  #drawer{background:#121212}
+  #tabbar{background:rgba(24,24,24,.88);border-color:#2a2a2a}
 }
 </style>
 </head>
 <body>
 <header>
   <div class="top">
-    <div class="ttl"><button id="menuBtn" type="button" aria-label="Menu">☰<span class="dot" id="menuDot" hidden></span></button><small>Trend weight</small></div>
+    <div class="ttl"><small>Trend weight</small></div>
     <button id="sync" type="button" hidden>↻ Sync</button>
   </div>
   <div id="big">–</div>
@@ -184,18 +195,19 @@ details summary{font-weight:700;font-size:16px;min-height:32px;cursor:pointer}
   <p class="note" id="params"></p>
 </section>
 
-<div id="scrim"></div>
-<nav id="drawer" aria-label="Menu">
-  <h1>Weight trend</h1>
-  <button class="nav" data-page="list" type="button"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>Weigh-ins</button>
-  <button class="nav" data-page="predict" type="button"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>Predictions</button>
-  <button class="nav" data-page="trend" type="button"><svg viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>Trend settings</button>
-  <button class="nav" data-page="health" type="button"><svg viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>Health Connect<span class="dot" id="navHealthDot" hidden></span></button>
-  <button class="nav" data-page="data" type="button"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Import and export</button>
-  <button class="nav" data-page="debug" type="button"><svg viewBox="0 0 24 24"><path d="M9 7h6a3 3 0 0 1 3 3v4a6 6 0 0 1-12 0v-4a3 3 0 0 1 3-3zM9 7a3 3 0 0 1 6 0M12 12v8M3 13h3M18 13h3M4 7l2.5 2M20 7l-2.5 2M4 20l2.5-2.5M20 20l-2.5-2.5"/></svg>Debug</button>
-</nav>
 
-<div class="page" id="page-list" hidden>
+<div class="page tabpage" id="page-more" hidden>
+  <div class="bar"><button class="back" type="button" aria-label="Back">←</button><h1>Settings</h1></div>
+  <section class="menu" id="moreMenu">
+    <button class="nav" data-page="trend" type="button"><svg viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>Trend settings</button>
+    <button class="nav" data-page="health" type="button"><svg viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>Health Connect<span class="dot" id="navHealthDot" hidden></span></button>
+    <button class="nav" data-page="data" type="button"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Import and export</button>
+    <button class="nav" data-page="debug" type="button"><svg viewBox="0 0 24 24"><path d="M9 7h6a3 3 0 0 1 3 3v4a6 6 0 0 1-12 0v-4a3 3 0 0 1 3-3zM9 7a3 3 0 0 1 6 0M12 12v8M3 13h3M18 13h3M4 7l2.5 2M20 7l-2.5 2M4 20l2.5-2.5M20 20l-2.5-2.5"/></svg>Debug</button>
+  </section>
+  <section><div class="brand"><div><b>Weight trend</b><span id="aboutText">Your weigh-ins stay on this device.</span></div></div></section>
+</div>
+
+<div class="page tabpage" id="page-list" hidden>
   <div class="bar"><button class="back" type="button" aria-label="Back">←</button><h1>Weigh-ins</h1></div>
   <section>
     <div id="empty">No weigh-ins yet. Weigh yourself every morning at the same time, after the bathroom and before eating.</div>
@@ -204,7 +216,7 @@ details summary{font-weight:700;font-size:16px;min-height:32px;cursor:pointer}
   </section>
 </div>
 
-<div class="page" id="page-predict" hidden>
+<div class="page tabpage" id="page-predict" hidden>
   <div class="bar"><button class="back" type="button" aria-label="Back">←</button><h1>Predictions</h1></div>
   <section id="predEmpty" hidden><p class="note">Add a few weeks of weigh-ins to see predictions.</p></section>
   <div id="predBody">
@@ -294,6 +306,14 @@ details summary{font-weight:700;font-size:16px;min-height:32px;cursor:pointer}
     <div class="row"><button class="sec" id="dbgCopy" type="button">Share debug info</button><button class="sec" id="dbgEst" type="button">Estimate again</button><button class="sec" id="dbgSync" type="button">Sync again</button></div>
   </section>
 </div>
+
+<nav id="tabbar" aria-label="Navigation">
+  <button class="tab on" data-tab="home" type="button" aria-label="Trend"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg></button>
+  <button class="tab" data-tab="list" type="button" aria-label="Weigh-ins"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg></button>
+  <button class="tab add" data-tab="add" type="button" aria-label="New weigh-in"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button class="tab" data-tab="predict" type="button" aria-label="Predictions"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg></button>
+  <button class="tab" data-tab="more" type="button" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="dot" id="menuDot" hidden></span></button>
+</nav>
 
 <div id="toast" role="status"><span id="toastT"></span><button id="toastB" type="button"></button></div>
 
@@ -954,27 +974,48 @@ function drawForecastChart(last) {
     + `<circle cx="${g.x(last.time)}" cy="${g.y(last.trend)}" r="5" fill="var(--tealtx)"/>`;
 }
 
-// ---------- Side menu and pages ----------
+// ---------- Navigation: tab bar and pages ----------
 let currentPage = null;
-
-function openDrawer() { $("drawer").classList.add("on"); $("scrim").classList.add("on"); }
-function closeDrawer() { $("drawer").classList.remove("on"); $("scrim").classList.remove("on"); }
-const drawerOpen = () => $("drawer").classList.contains("on");
+const TAB_PAGES = ["list", "predict", "more"];
+const MORE_PAGES = ["trend", "health", "data", "debug"]; // opened from Settings; back returns there
 
 function openPage(name) {
-  closeDrawer();
   if (currentPage) $(`page-${currentPage}`).hidden = true;
   currentPage = name;
   $(`page-${name}`).hidden = false;
   $(`page-${name}`).scrollTop = 0;
+  markTab(MORE_PAGES.includes(name) ? "more" : name);
   if (name === "debug") renderDebug();
   if (name === "predict") renderPredictions(true);
+  if (name === "more") renderAbout();
 }
 
 function closePage() {
   if (!currentPage) return;
-  $(`page-${currentPage}`).hidden = true;
+  const from = currentPage;
+  $(`page-${from}`).hidden = true;
   currentPage = null;
+  if (MORE_PAGES.includes(from)) openPage("more"); else markTab("home");
+}
+
+function markTab(tab) {
+  for (const b of document.querySelectorAll(".tab")) b.classList.toggle("on", b.dataset.tab === tab);
+}
+
+/** Home closes any page; + goes home and puts the cursor in the weight field. */
+function onTab(e) {
+  const b = e.target.closest(".tab"); if (!b) return;
+  const tab = b.dataset.tab;
+  if (TAB_PAGES.includes(tab)) { openPage(tab); return; }
+  if (currentPage) { $(`page-${currentPage}`).hidden = true; currentPage = null; }
+  markTab("home");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  if (tab === "add") setTimeout(() => $("w").focus(), 250);
+}
+
+function renderAbout() {
+  const a = appInfo();
+  $("aboutText").textContent = `${a && a.version ? `Version ${a.version}. ` : ""}Your weigh-ins stay on this device.`;
 }
 
 function onNav(e) { const b = e.target.closest(".nav"); if (b) openPage(b.dataset.page); }
@@ -1248,9 +1289,8 @@ function bindEvents() {
   $("compare").addEventListener("change", setCompare);
   $("sliders").addEventListener("input", onSlider);
   $("reset").addEventListener("click", resetTrendSettings);
-  $("menuBtn").addEventListener("click", openDrawer);
-  $("scrim").addEventListener("click", closeDrawer);
-  $("drawer").addEventListener("click", onNav);
+  $("tabbar").addEventListener("click", onTab);
+  $("moreMenu").addEventListener("click", onNav);
   for (const b of document.querySelectorAll(".page .back")) b.addEventListener("click", closePage);
   $("hcSyncNow").addEventListener("click", hcSync);
   $("whatIf").addEventListener("input", onWhatIf);
@@ -1269,7 +1309,6 @@ function bindEvents() {
 window.onBack = () => {
   if ($("toast").style.display === "flex") { hideToast(); return true; }
   if (currentPage) { closePage(); return true; }
-  if (drawerOpen()) { closeDrawer(); return true; }
   return false;
 };
 
