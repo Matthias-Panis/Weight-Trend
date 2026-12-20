@@ -388,19 +388,22 @@ function drawChart(res) {
   const { pts, t0, t1 } = chartWindow(all);
   const { lo, hi } = weightRange(pts);
   const g = chartGeometry(W, H, t0, t1, lo, hi);
-  const area = settings.band === "certainty" ? band(pts, g) : noiseBand(pts, g, noiseSpread(all));
-  const data = area + dots(pts, g) + compareLine(t0, t1, g) + trendLine(pts, g, typicalSd(all)) + lastDot(pts, g);
+  const weekly = (t1 - t0) / DAY > WEEKLY_AFTER_DAYS;
+  const area = settings.band === "certainty" ? band(pts, g) : noiseBand(pts, g, noiseSpread(all), !weekly);
+  const marks = weekly ? weekDots(weeklyMeans(pts), g) : dots(pts, g);
+  const data = area + marks + compareLine(t0, t1, g) + trendLine(pts, g, typicalSd(all)) + lastDot(pts, g);
   svg.innerHTML = yGrid(g) + xLabels(g) + goalLine(g) + plotClip(g) + `<g clip-path="url(#plot)">${data}</g>`;
   renderRangeStats(pts, t0, t1);
-  renderLegend(legendFacts(pts, t0, t1, g, typicalSd(all)));
+  renderLegend(legendFacts(pts, t0, t1, g, typicalSd(all), weekly));
 }
 
 /** What is on screen, so the legend only explains what you can see. */
-function legendFacts(pts, t0, t1, g, typical) {
+function legendFacts(pts, t0, t1, g, typical, weekly) {
   const inside = pts.filter((p) => p.time >= t0 && p.time <= t1);
   const pieces = trendPieces(pts, typical);
   return {
-    outliers: inside.some((p) => p.outlier),
+    weekly,
+    outliers: !weekly && inside.some((p) => p.outlier),
     unsure: pieces.some((piece) => piece.level < 3),
     gaps: pieces.some((piece) => piece.gap),
     compare: !!compareRes && settings.compare ? methodInfo(settings.compare).name : "",
@@ -418,11 +421,11 @@ function noiseSpread(points) {
  * Noise range: the usual spread of weigh-ins around the trend (± 1 sd), stretched out to every
  * weigh-in that falls outside it, so you see how far each day's reading wandered.
  */
-function noiseBand(pts, g, spread) {
+function noiseBand(pts, g, spread, stretch) {
   if (pts.length <= 1) return "";
   const edge = (p, side) => {
     const v = p.trend + side * spread;
-    return p.outlier ? v : side > 0 ? Math.max(v, p.weight) : Math.min(v, p.weight);
+    return !stretch || p.outlier ? v : side > 0 ? Math.max(v, p.weight) : Math.min(v, p.weight);
   };
   const up = pts.map((p) => `${g.x(p.time)},${g.y(edge(p, 1))}`);
   const dn = pts.map((p) => `${g.x(p.time)},${g.y(edge(p, -1))}`).reverse();
@@ -462,10 +465,11 @@ function legendItem(swatch, title, text, wide) {
 function renderLegend(f) {
   const band = settings.band === "certainty"
     ? legendItem("certainty", "Certainty band", "Your real weight is in here, 95% sure. Narrow where you weigh often.", true)
-    : legendItem("noise", "Noise range", "How far weigh-ins usually stray from the trend: water, salt, food. It stretches to each day that strays further.", true);
+    : legendItem("noise", "Noise range", `How far weigh-ins usually stray from the trend: water, salt, food.${f.weekly ? "" : " It stretches to each day that strays further."}`, true);
   $("legend").innerHTML = [
     legendItem("line", "Trend", "Your weight without the daily noise"),
-    legendItem("dot", "Weigh-ins", "What the scale said"),
+    f.weekly ? legendItem("dot", "Weekly average", "Of your weigh-ins; zoom in to see each one")
+      : legendItem("dot", "Weigh-ins", "What the scale said"),
     f.unsure ? legendItem("unsure", "Fainter", "Few weigh-ins here, so less certain") : "",
     f.gaps ? legendItem("gap", "Dotted", "No weigh-ins for over 4 days") : "",
     f.outliers ? legendItem("outlier", "Outlier", "Left out of the trend") : "",
@@ -560,6 +564,25 @@ function band(pts, g) {
   const up = pts.map((p) => `${g.x(p.time)},${g.y(p.trend + 2 * p.trendSd)}`);
   const dn = pts.map((p) => `${g.x(p.time)},${g.y(p.trend - 2 * p.trendSd)}`).reverse();
   return `<polygon points="${up.concat(dn).join(" ")}" style="fill:var(--teal)" opacity=".18"/>`;
+}
+
+const WEEKLY_AFTER_DAYS = 120; // zoomed out further than this, the chart shows weekly averages
+
+/** Weigh-ins grouped by calendar week (Monday to Sunday): one mean per week, outliers left out. */
+function weeklyMeans(pts) {
+  const weeks = new Map();
+  for (const p of pts) {
+    if (p.outlier) continue;
+    const d = new Date(p.time); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    const w = weeks.get(+d) || { start: +d, sum: 0, n: 0 };
+    w.sum += p.weight; w.n++;
+    weeks.set(+d, w);
+  }
+  return [...weeks.values()].map((w) => ({ time: w.start + 3.5 * DAY, weight: w.sum / w.n, n: w.n }));
+}
+
+function weekDots(weeks, g) {
+  return weeks.map((w) => `<circle cx="${g.x(w.time)}" cy="${g.cy(w.weight)}" r="${w.n >= 3 ? 3 : 2.4}" fill="var(--ink)" opacity=".45"/>`).join("");
 }
 
 function dots(pts, g) {
