@@ -15,6 +15,17 @@
         <action android:name="android.intent.action.MAIN"/>
         <category android:name="android.intent.category.LAUNCHER"/>
       </intent-filter>
+      <!-- Receive a CSV shared from another app (or opened from a file manager) and import it. -->
+      <intent-filter android:label="Import weigh-ins">
+        <action android:name="android.intent.action.SEND"/>
+        <action android:name="android.intent.action.VIEW"/>
+        <category android:name="android.intent.category.DEFAULT"/>
+        <data android:mimeType="text/csv"/>
+        <data android:mimeType="text/comma-separated-values"/>
+        <data android:mimeType="text/x-csv"/>
+        <data android:mimeType="application/csv"/>
+      </intent-filter>
+      <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts"/>
     </activity>
     <activity android:name=".PermissionsRationaleActivity" android:exported="true"
         android:label="Privacy">

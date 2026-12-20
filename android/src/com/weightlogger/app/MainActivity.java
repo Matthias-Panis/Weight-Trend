@@ -12,6 +12,7 @@ import android.os.Bundle;
 import android.content.ClipData;
 import android.net.Uri;
 import android.util.Base64;
+import org.json.JSONObject;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -27,6 +28,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private HealthSync health; // null below Android 14
     private boolean pageReady = false;
+    private String pendingCsv; // a shared CSV waiting for the page to load
 
     @Override
     protected void onCreate(Bundle state) {
@@ -36,6 +38,37 @@ public class MainActivity extends Activity {
         web = createWebView();
         setContentView(web);
         web.loadUrl("file:///android_asset/index.html");
+        handleSharedCsv(getIntent());
+        ShareTarget.publish(this);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleSharedCsv(intent);
+    }
+
+    /** A CSV shared to the app or opened with it: read it off the UI thread, then hand it to the page. */
+    private void handleSharedCsv(final Intent intent) {
+        if (!ShareTarget.isCsvIntent(intent)) return;
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                String text = ShareTarget.readText(MainActivity.this, intent);
+                if (text != null) deliverCsv(text);
+            }
+        }).start();
+    }
+
+    private void deliverCsv(final String text) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (pageReady) runJs("window.onSharedCsv && window.onSharedCsv(" + JSONObject.quote(text) + ")");
+                else pendingCsv = text;
+            }
+        });
     }
 
     private HealthSync createHealthSync() {
@@ -52,7 +85,10 @@ public class MainActivity extends Activity {
         configure(w.getSettings());
         w.setWebViewClient(new WebViewClient() {
             @Override
-            public void onPageFinished(WebView view, String url) { pageReady = true; }
+            public void onPageFinished(WebView view, String url) {
+                pageReady = true;
+                if (pendingCsv != null) { deliverCsv(pendingCsv); pendingCsv = null; }
+            }
         });
         w.addJavascriptInterface(new Bridge(), "Android");
         return w;

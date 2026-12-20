@@ -2054,14 +2054,18 @@ function hideHealthItem(m) {
   toast(`Hidden. The weigh-in stays in ${sourceName(m.origin)}.`, "Undo", () => { settings.hidden = settings.hidden.filter((h) => h !== m.hcId); items.push(m); commit(); });
 }
 
-function importCsv() {
-  const add = parseCsv($("csv").value);
-  if (!add.length) { toast("No weigh-ins found. Expected: date, weight per line."); return; }
+function importCsv() { if (importCsvText($("csv").value)) $("csv").value = ""; }
+
+/** Adds the weigh-ins in a CSV text that are not there yet, with Undo. False when it has none. */
+function importCsvText(text) {
+  const add = parseCsv(text || "");
+  if (!add.length) { toast("No weigh-ins found. Expected: date, weight per line."); return false; }
   const seen = new Set(items.map((m) => m.t));
   const fresh = add.filter((m) => !seen.has(m.t));
   const before = items.slice();
-  items = items.concat(fresh); commit(); $("csv").value = "";
-  toast(`${fresh.length} weigh-ins imported.`, "Undo", () => { items = before; commit(); });
+  items = items.concat(fresh); commit();
+  toast(fresh.length ? `${fresh.length} weigh-ins imported.` : "All these weigh-ins were already here.", fresh.length ? "Undo" : "", () => { items = before; commit(); });
+  return true;
 }
 
 function exportCsv() {
@@ -2294,6 +2298,11 @@ window.onHealthInserted = (localId, ok) => {
   justInserted++; hcSync();
 };
 window.onHealthDeleted = (id, ok) => { if (!ok) { toast("Deleting from Health Connect failed."); } hcSync(); };
+/** A CSV shared from another app (or opened with this one): import it on the home page. */
+window.onSharedCsv = (text) => {
+  if (currentPage) { $(`page-${currentPage}`).hidden = true; currentPage = null; markTab("home"); }
+  importCsvText(text);
+};
 window.onAppResume = () => {
   applyThemeColors();
   const st = readHcStatus() || hcState, hist = readHistoryStatus();

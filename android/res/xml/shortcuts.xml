@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Direct share: lets Android put "Import weigh-ins" in the top row of the share sheet for CSV files. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+  <share-target android:targetClass="com.weightlogger.app.MainActivity">
+    <data android:mimeType="text/csv"/>
+    <data android:mimeType="text/comma-separated-values"/>
+    <data android:mimeType="text/x-csv"/>
+    <data android:mimeType="application/csv"/>
+    <category android:name="com.weightlogger.app.category.IMPORT_CSV"/>
+  </share-target>
+</shortcuts>
