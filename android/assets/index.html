@@ -89,12 +89,7 @@ button:active{opacity:.7}
 #chart text,#predChart text,#whatIfChart text{fill:var(--mute);font:11.5px Roboto,system-ui,sans-serif}
 #predChart{width:100%;height:220px;display:block}
 #whatIfChart{width:100%;height:290px;display:block;margin-top:4px}
-#whatIfResult{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0 10px}
-#whatIfResult div{padding:12px;border-radius:16px;background:var(--field)}
-#whatIfResult small{display:block;font-size:12.5px;color:var(--mute);margin-bottom:4px}
-#whatIfResult b{display:block;font-size:17px;color:var(--ink)}
-#whatIfResult span{display:block;font-size:12.5px;color:var(--mute);margin-top:2px}
-#whatIfResult .one{grid-column:1/-1}
+.wiMiss{margin:10px 0 0;padding:10px 12px;border-radius:14px;background:var(--field);font-size:13.5px;line-height:1.45;color:var(--ink)}
 /* Recommended ranges: a colored strip under the pace sliders, and the zone you are in */
 .zones{position:relative;display:flex;height:5px;margin:-6px 0 6px;border-radius:3px;overflow:hidden}
 .zones i{display:block;height:100%}
@@ -345,9 +340,9 @@ details summary{font-weight:700;font-size:16px;min-height:32px;cursor:pointer}
       <div class="sl"><label for="whatIfKcal">Per day <b id="whatIfKcalV"></b></label><input type="range" id="whatIfKcal" min="-1650" max="1100" step="10"></div>
       <p class="zone" id="whatIfZone"><i></i><span><b id="whatIfZoneT"></b> <span id="whatIfZoneD"></span></span></p>
       <div class="sl"><label for="whatIfStick">Adherence <b id="whatIfStickV"></b></label><input type="range" id="whatIfStick" min="50" max="100" step="5"></div>
-      <div id="whatIfResult"></div>
       <svg id="whatIfChart" role="img" aria-label="Your weight if you follow this plan"></svg>
       <div class="wiKey"><span><i class="k1"></i>On plan</span><span><i class="k2"></i>Adherence <b id="whatIfStickK"></b></span></div>
+      <p class="wiMiss" id="whatIfResult" hidden></p>
       <p class="note" id="whatIfText"></p>
     </section>
   </div>
@@ -1303,23 +1298,23 @@ function renderWhatIf(last) {
   $("whatIfKcalV").textContent = `${kcalSigned(pace)}`;
   $("whatIfStickV").textContent = `${whatIfStick}%`;
   $("whatIfStickK").textContent = `${whatIfStick}%`;
-  const card = (title, main, sub, one) => `<div${one ? ' class="one"' : ""}><small>${title}</small><b>${main}</b>${sub ? `<span>${sub}</span>` : ""}</div>`;
+  // the goal dates are under the chart; here only what the chart cannot show
+  const lines = [], real100 = whatIfStick === 100;
   if (settings.goal) {
-    const dPlan = planDaysToGoal(last, pace), dReal = planDaysToGoal(last, real);
-    const when = (d) => d === null ? "Not reached" : dateLong(last.time + d * DAY);
-    // not reached: say where the plan levels off, if it moves the right way at all
-    const weeks = (d, pc) => {
-      if (d !== null) return `in ${Math.round(d / 7)} weeks`;
-      const flat = planPlateau(last.trend, kcalPerDay(pc));
-      return Math.sign(settings.goal - last.trend) === Math.sign(pc) ? `levels off at ${nf(flat)} kg` : "";
+    const miss = (pc, name) => {
+      if (planDaysToGoal(last, pc) !== null) return;
+      const toward = Math.sign(settings.goal - last.trend) === Math.sign(pc);
+      lines.push(toward ? `${name}: levels off at ${nf(planPlateau(last.trend, kcalPerDay(pc)))} kg, before your goal of ${nf(settings.goal)} kg.`
+        : `${name}: moves away from your goal of ${nf(settings.goal)} kg.`);
     };
-    $("whatIfResult").innerHTML = whatIfStick === 100
-      ? card(`${nf(settings.goal)} kg on`, when(dPlan), weeks(dPlan, pace), true)
-      : card(`${nf(settings.goal)} kg, on plan`, when(dPlan), weeks(dPlan, pace)) + card(`At ${whatIfStick}% adherence`, when(dReal), weeks(dReal, real));
+    miss(pace, "On plan");
+    if (!real100) miss(real, `At ${whatIfStick}% adherence`);
   } else {
     const in12 = (pc) => `${nf(planWeight(last.trend, kcalPerDay(pc), 84))} kg`;
-    $("whatIfResult").innerHTML = card("In 12 weeks, on plan", in12(pace), "") + card(`At ${whatIfStick}% adherence`, in12(real), "");
+    lines.push(real100 ? `In 12 weeks: ${in12(pace)}.` : `In 12 weeks: ${in12(pace)} on plan, ${in12(real)} at ${whatIfStick}% adherence.`);
   }
+  $("whatIfResult").innerHTML = lines.map(esc).join("<br>");
+  $("whatIfResult").hidden = !lines.length;
   $("whatIfText").textContent = (whatIfStick === 100 ? "Adherence: how well you stick to the plan. At 100% you follow it exactly. "
     : `Adherence: how well you stick to the plan. At ${whatIfStick}% only ${whatIfStick}% of the planned ${pace < 0 ? "deficit" : "surplus"} really happens: ${kcalSigned(real)} a day. `)
     + `The pace is where you start: a ${pace < 0 ? "lighter" : "heavier"} body burns ${pace < 0 ? "less" : "more"} (about ${BURN_PER_KG} kcal a day per kilo), so the same eating ${pace < 0 ? "loses" : "gains"} slower over time and levels off. The band shows everything between your adherence and following the plan exactly.${settings.goal ? "" : " Set a goal weight in Trend settings to see the date you reach it."}`;
