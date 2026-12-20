@@ -505,7 +505,7 @@ function drawChart(res) {
   const weekly = (t1 - t0) / DAY > WEEKLY_AFTER_DAYS;
   const area = settings.band === "certainty" ? band(pts, g) : noiseBand(pts, g, noiseSpread(all), !weekly);
   const marks = weekly ? weekDots(weeklyMeans(pts), g) : dots(pts, g);
-  const data = area + marks + compareLine(t0, t1, g) + trendLine(pts, g, typicalSd(all)) + lastDot(pts, g);
+  const data = area + marks + compareLine(t0, t1, g) + trendLine(pts, g, typicalSd(all)) + lastDot(pts, g, typicalSd(all));
   svg.innerHTML = yGrid(g) + xLabels(g) + goalLine(g) + plotClip(g) + `<g clip-path="url(#plot)">${data}</g>`;
   renderRangeStats(pts, t0, t1);
   renderLegend(legendFacts(pts, t0, t1, g, typicalSd(all), weekly));
@@ -563,6 +563,7 @@ const SWATCH = {
   dot: `<circle cx="9" cy="8" r="2.8" fill="var(--ink)" opacity=".4"/><circle cx="19" cy="5" r="2.8" fill="var(--ink)" opacity=".4"/>`,
   outlier: `<circle cx="14" cy="8" r="3.5" fill="none" stroke="var(--claret)" stroke-width="1.5"/>`,
   line: `<path d="M2 11 Q14 3 26 7" fill="none" stroke="var(--tealtx)" stroke-width="3" stroke-linecap="round"/>`,
+  now: `<circle cx="8" cy="8" r="4.5" fill="var(--tealtx)"/><circle cx="21" cy="8" r="4.5" fill="var(--tealtx)" fill-opacity=".3" stroke="var(--tealtx)" stroke-width="1.4"/>`,
   unsure: `<path d="M2 11 Q14 3 26 7" fill="none" stroke="var(--tealtx)" stroke-width="3" stroke-opacity=".35" stroke-linecap="round"/>`,
   gap: `<path d="M2 9 H26" fill="none" stroke="var(--tealtx)" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 6"/>`,
   noise: `<path d="M1 5 L6 6 L9 1 L12 6 L27 4 V12 L18 13 L15 15 L12 12 L1 12 Z" style="fill:var(--teal)" opacity=".3"/><path d="M1 9 H27" stroke="var(--tealtx)" stroke-width="2"/>`,
@@ -582,6 +583,7 @@ function renderLegend(f) {
     : legendItem("noise", "Noise range", `How far weigh-ins usually stray from the trend: water, salt, food.${f.weekly ? "" : " It stretches to each day that strays further."}`, true);
   $("legend").innerHTML = [
     legendItem("line", "Trend", "Your weight without the daily noise"),
+    legendItem("now", "Now", "Your trend today; hollow when not certain yet"),
     f.weekly ? legendItem("dot", "Weekly average", "Of your weigh-ins; zoom in to see each one")
       : legendItem("dot", "Weigh-ins", "What the scale said"),
     f.unsure ? legendItem("unsure", "Fainter", "Few weigh-ins here, so less certain") : "",
@@ -752,9 +754,18 @@ function trendLine(pts, g, typical) {
     + (piece.gap ? ` stroke-linecap="round" stroke-dasharray="1 7"` : ` stroke-linecap="butt"`) + `/>`).join("");
 }
 
-function lastDot(pts, g) {
+/**
+ * The dot for your trend now: as full as the line is certain there, with a solid ring so it
+ * stays easy to find when it is faint.
+ */
+function nowDot(x, y, level) {
+  const full = level === 3;
+  return `<circle cx="${x}" cy="${y}" r="${full ? 5 : 5.5}" fill="var(--tealtx)" fill-opacity="${LEVEL_OPACITY[level]}"`
+    + (full ? "" : ` stroke="var(--tealtx)" stroke-width="1.6"`) + `/>`;
+}
+function lastDot(pts, g, typical) {
   const last = pts[pts.length - 1];
-  return `<circle cx="${g.x(last.time)}" cy="${g.y(last.trend)}" r="5" fill="var(--tealtx)"/>`;
+  return nowDot(g.x(last.time), g.y(last.trend), confidenceLevel(last.trendSd, typical));
 }
 
 // ---------- List ----------
@@ -1051,7 +1062,7 @@ function drawForecastChart(last) {
     + `<polygon points="${cone.join(" ")}" style="fill:var(--teal)" opacity=".2"/>`
     + `<polyline points="${past.map((p) => pt(p.time, p.trend)).join(" ")}" fill="none" stroke="var(--tealtx)" stroke-width="3" stroke-linejoin="round"/>`
     + `<polyline points="${future.map((f) => pt(f.time, f.trend)).join(" ")}" fill="none" stroke="var(--tealtx)" stroke-width="2.5" stroke-dasharray="6 5"/>`
-    + `<circle cx="${g.x(last.time)}" cy="${g.y(last.trend)}" r="5" fill="var(--tealtx)"/>`;
+    + nowDot(g.x(last.time), g.y(last.trend), confidenceLevel(last.trendSd, typicalSd(lastRes.points)));
 }
 
 // ---------- Navigation: tab bar and pages ----------
