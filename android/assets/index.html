@@ -17,14 +17,18 @@ b,.num{font-variant-numeric:tabular-nums}
 header{padding:14px 16px 6px}
 header small{font-size:13.5px;font-weight:500;color:var(--mute);letter-spacing:.2px}
 /* the weight in its own wide tile, like the tiles under it, with the share and sync buttons */
-.wcard{padding:12px 12px 14px 14px;border-radius:18px;background:var(--card);box-shadow:var(--shadow)}
-.wcard .top{min-height:32px}
-.wcard .hbtn{width:34px;height:34px}
-.wcard .hbtn svg{width:18px;height:18px}
-.wcard #hero{margin-top:0}
-.wcard #big{font-size:40px}
-.wcard #hWeek{transform:translateY(-4px)}
-.wcard small{font-size:12.5px;letter-spacing:0}
+/* Home: the title, then your weight and the change over the chart's period side by side, right above the chart */
+.apptitle{font-size:21px;font-weight:700;color:var(--ink);letter-spacing:-.2px}
+.hstats{display:grid;grid-template-columns:auto 1fr;gap:4px 30px;margin:14px 2px 0;align-items:start}
+.hstats small{display:block;font-size:12.5px;font-weight:500;color:var(--mute);letter-spacing:0}
+#hRange b{display:block;font-size:32px;font-weight:700;line-height:1.15;letter-spacing:-1px;color:var(--tealtx);font-variant-numeric:tabular-nums}
+#hRange b span{font-size:15px;font-weight:500;color:var(--mute);letter-spacing:0;margin-left:4px}
+#hRange > span{display:block;margin-top:6px;font-size:12.5px;color:var(--mute)}
+/* the chart sits on the page, not in a card */
+section.flat{background:none;box-shadow:none;border:0;margin:6px 4px 0;padding:8px 12px 4px}
+section.flat .chips{margin:6px 0 0}
+#tiles{margin:22px 12px 0}
+#tiles .sh{grid-column:1/-1;margin:0 2px 0;font-size:16px;font-weight:700;color:var(--ink)}
 .top{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:36px}
 .ttl{display:flex;align-items:center;gap:6px}
 .dot{position:absolute;top:8px;right:8px;width:9px;height:9px;border-radius:50%;background:#ff7aa0}
@@ -34,10 +38,10 @@ header small{font-size:13.5px;font-weight:500;color:var(--mute);letter-spacing:.
 #sync.busy svg{animation:spin .9s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 /* The weight: compact, with this week's change next to it; tap for what the number means */
-#hero{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;margin:4px 0 0;cursor:pointer;-webkit-tap-highlight-color:transparent}
-#big{font-size:46px;font-weight:700;line-height:1.05;letter-spacing:-1.5px;font-variant-numeric:tabular-nums}
-#big span{font-size:17px;font-weight:500;color:var(--mute);letter-spacing:0;margin-left:5px}
-#hWeek{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;background:var(--soft);font-size:13.5px;font-weight:600;color:var(--tealtx);font-variant-numeric:tabular-nums;transform:translateY(-6px)}
+#hero{display:block;margin:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#big{font-size:32px;font-weight:700;line-height:1.15;letter-spacing:-1px;font-variant-numeric:tabular-nums}
+#big span{font-size:15px;font-weight:500;color:var(--mute);letter-spacing:0;margin-left:5px}
+#hWeek{display:inline-flex;align-items:center;gap:4px;margin-top:3px;padding:3px 9px;border-radius:999px;background:var(--soft);font-size:13.5px;font-weight:600;color:var(--tealtx);font-variant-numeric:tabular-nums;}
 #hWeek.away{color:var(--mute)}
 #hWeek:empty{display:none}
 #hInfo{margin:8px 0 0;padding:10px 12px;border-radius:14px;background:var(--field);font-size:13.5px;line-height:1.45;color:var(--mute)}
@@ -313,35 +317,36 @@ body.kb #tabbar{display:none} /* the keyboard is open: give the field the room *
 </head>
 <body>
 <header>
-  <div class="wcard">
   <div class="top">
-    <div class="ttl"><small>Trend weight</small></div>
+    <div class="ttl"><span class="apptitle">Weight trend</span></div>
     <div class="hbtns"><button id="shareBtn" class="hbtn" type="button" aria-label="Share as a picture" hidden><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg></button>
     <button id="sync" class="hbtn" type="button" aria-label="Sync with Health Connect" hidden><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.7-4.3M4 5v4h4M4 13a8 8 0 0 0 14.7 4.3M20 19v-4h-4"/></svg></button></div>
   </div>
-  <div id="hero" role="button" tabindex="0" aria-expanded="false" aria-controls="hInfo"><div id="big">–</div><span id="hWeek"></span></div>
+  <div class="hstats">
+    <div id="hero" role="button" tabindex="0" aria-expanded="false" aria-controls="hInfo"><small>Trend weight</small><div id="big">–</div><span id="hWeek"></span></div>
+    <div id="hRange" hidden><small id="stLabel"></small><b id="stDiff"></b><span id="stAvg"></span></div>
+  </div>
   <p id="hInfo" hidden></p>
   <p class="hnote" id="hNote" hidden></p>
+</header>
+
+
+<section class="flat" id="chartCard">
+  <svg id="chart" role="img" aria-label="Chart of your weight and trend"></svg>
+  <div class="chips" id="chips">
+    <button data-d="14" type="button" aria-label="2 weeks">2W</button><button data-d="30" type="button" aria-label="1 month">1M</button><button data-d="90" type="button" class="on" aria-label="3 months">3M</button><button data-d="365" type="button" aria-label="1 year">1Y</button><button data-d="0" type="button">All</button>
   </div>
+  <div class="legend" id="legend" role="group" aria-label="What the chart shows; tap for an explanation"></div>
+  <p class="legendTip" id="legendTip" aria-live="polite" hidden></p>
+  <p class="note" id="params"></p>
+</section>
   <div class="tiles" id="tiles" hidden>
+    <h2 class="sh">Where you're heading</h2>
     <div class="tile"><small class="tk"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7l6 6 4-4 8 8M21 11v6h-6"/></svg></i><span>Pace</span></small><b id="pace"></b><span class="hzone" id="hZone"></span></div>
     <div class="tile"><small class="tk"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3c1 4 5 6 5 11a5 5 0 0 1-10 0c0-3 2-4 2-7 2 1 3 3 3 5"/></svg></i><span>Energy</span></small><b id="hKcal"></b><span class="wrap" id="hKcalS"></span></div>
     <div class="tile"><small class="tk"><i aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></i><span>In 30 days</span></small><b id="h30"></b><span id="h30S"></span></div>
     <button class="tile" id="goalTile" type="button"><small class="tk"><i aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg></i><span id="fcL"></span></small><b id="fc"></b><span class="gb" id="gb" role="progressbar" aria-label="Progress to your goal" aria-valuemin="0" aria-valuemax="100" hidden><i id="gbFill"></i></span><span id="fcSub"></span></button>
   </div>
-</header>
-
-
-<section>
-  <div class="chips" id="chips">
-    <button data-d="14" type="button" aria-label="2 weeks">2W</button><button data-d="30" type="button" aria-label="1 month">1M</button><button data-d="90" type="button" class="on" aria-label="3 months">3M</button><button data-d="365" type="button" aria-label="1 year">1Y</button><button data-d="0" type="button">All</button>
-  </div>
-  <div class="stats" id="rangeStats" hidden><div><span>Average</span><b id="stAvg"></b></div><div><span>Change</span><b id="stDiff"></b></div><small id="stDates"></small></div>
-  <svg id="chart" role="img" aria-label="Chart of your weight and trend"></svg>
-  <div class="legend" id="legend" role="group" aria-label="What the chart shows; tap for an explanation"></div>
-  <p class="legendTip" id="legendTip" aria-live="polite" hidden></p>
-  <p class="note" id="params"></p>
-</section>
 
 <section id="changesCard" hidden>
   <h2>Changes</h2>
@@ -820,14 +825,19 @@ function noiseBand(pts, g, spread, stretch) {
 /** Average trend weight and change over the part of the chart on screen. */
 function renderRangeStats(pts, t0, t1) {
   const inside = pts.filter((p) => p.time >= t0 && p.time <= t1);
-  $("rangeStats").hidden = inside.length < 2;
+  $("hRange").hidden = inside.length < 2;
   if (inside.length < 2) return;
   const first = inside[0], last = inside[inside.length - 1];
   const avg = inside.reduce((a, p) => a + p.trend, 0) / inside.length;
-  $("stAvg").textContent = `${nf(avg)} kg`;
-  $("stDiff").textContent = `${last.trend - first.trend > 0 ? "+" : ""}${nf(last.trend - first.trend)} kg`;
+  const diff = last.trend - first.trend;
+  $("stAvg").textContent = `avg ${nf(avg)} kg`;
+  $("stDiff").innerHTML = `${diff > 0 ? "+" : diff < 0 ? "−" : ""}${nf(Math.abs(diff))}<span>kg</span>`;
   const day = (ms) => new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
-  $("stDates").textContent = `${day(first.time)} – ${day(last.time)}`;
+  // the chosen period by name; when zoomed or panned, its dates
+  const short = (ms) => new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  const names = { 14: "Last 2 weeks", 30: "Last month", 90: "Last 3 months", 365: "Last year" };
+  $("stLabel").textContent = view ? `${short(first.time)} – ${short(last.time)}` : names[settings.range] || "All time";
+  $("hRange").title = `${day(first.time)} – ${day(last.time)}`;
 }
 
 const SWATCH = {
