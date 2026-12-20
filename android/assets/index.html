@@ -20,6 +20,10 @@ header small{opacity:.85;font-size:14px}
 section{background:var(--card);margin:12px;border-radius:14px;padding:14px}
 h2{font-size:17px;margin:0 0 10px}
 .chips{display:flex;gap:6px;margin-bottom:6px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;margin:8px 2px 4px}
+.stats span{display:block;font-size:13px;color:var(--mute)}
+.stats b{font-size:22px;font-variant-numeric:tabular-nums}
+.stats small{grid-column:1/-1;color:var(--mute);font-size:13px}
 .chips button{flex:1;min-height:36px;border-radius:18px;border:1px solid var(--line);background:none;color:var(--ink);font:inherit;font-size:14px}
 .chips button.on{background:var(--teal);border-color:var(--teal);color:#fff}
 #chart{width:100%;height:230px;display:block;touch-action:pan-y;user-select:none;-webkit-user-select:none}
@@ -118,8 +122,9 @@ input[type=range]{min-height:32px;padding:0;border:0;background:none;accent-colo
   <div class="chips" id="chips">
     <button data-d="30" type="button">30 d</button><button data-d="90" type="button" class="on">90 d</button><button data-d="365" type="button">1 year</button><button data-d="0" type="button">All</button>
   </div>
+  <div class="stats" id="rangeStats" hidden><div><span>Average</span><b id="stAvg"></b></div><div><span>Change</span><b id="stDiff"></b></div><small id="stDates"></small></div>
   <svg id="chart" role="img" aria-label="Chart of your weight and trend"></svg>
-  <p class="note" id="legend">Band: where your real weight is, 95% sure. Fainter line: fewer weigh-ins, less certain. Dotted: no weigh-ins for more than 4 days.</p>
+  <p class="note" id="legend"></p>
   <p class="note" id="zoomHint">Pinch to zoom, drag sideways to scroll, double-tap to go back.</p>
   <p class="note" id="params"></p>
 </section>
@@ -180,6 +185,9 @@ input[type=range]{min-height:32px;padding:0;border:0;background:none;accent-colo
   </section>
   <section class="set">
     <div><label for="goal">Goal weight (kg)</label><input id="goal" type="text" inputmode="decimal" placeholder="e.g. 78"></div>
+    <div><label for="bandSel">Band around the line</label>
+      <select id="bandSel"><option value="noise">Noise range: where your weigh-ins fall</option><option value="certainty">Certainty: where your real weight is (95%)</option></select>
+    </div>
     <div id="modeRow"><label for="mode">Trend line</label>
       <select id="mode"><option value="smooth">Smoothed in hindsight</option><option value="filter">Live (as on the day)</option></select>
     </div>
@@ -251,7 +259,7 @@ const store = {
 const readJson = (k, d) => { try { return JSON.parse(store.get(k)) ?? d; } catch (e) { return d; } };
 
 let items = readJson("measurements", []); // [{id, t, w}]
-let settings = Object.assign({ goal: null, auto: true, range: 90, est: null, estN: 0, estV: 0, hidden: [], lastSync: 0, mode: "smooth", manual: {}, method: "kalman", days: {}, compare: "" }, readJson("settings", {}));
+let settings = Object.assign({ goal: null, auto: true, range: 90, est: null, estN: 0, estV: 0, hidden: [], lastSync: 0, mode: "smooth", manual: {}, method: "kalman", days: {}, compare: "", band: "noise" }, readJson("settings", {}));
 /** Bump when the estimate changes, so a cached estimate from an older version is recomputed. */
 const EST_VERSION = 3;
 let shown = 30;
@@ -375,8 +383,50 @@ function drawChart(res) {
   const { pts, t0, t1 } = chartWindow(all);
   const { lo, hi } = weightRange(pts);
   const g = chartGeometry(W, H, t0, t1, lo, hi);
-  const data = band(pts, g) + dots(pts, g) + compareLine(t0, t1, g) + trendLine(pts, g, typicalSd(all)) + lastDot(pts, g);
+  const area = settings.band === "certainty" ? band(pts, g) : noiseBand(pts, g, noiseSpread(all));
+  const data = area + dots(pts, g) + compareLine(t0, t1, g) + trendLine(pts, g, typicalSd(all)) + lastDot(pts, g);
   svg.innerHTML = yGrid(g) + xLabels(g) + goalLine(g) + plotClip(g) + `<g clip-path="url(#plot)">${data}</g>`;
+  renderRangeStats(pts, t0, t1);
+  renderLegend();
+}
+
+/** How far weigh-ins usually are from the trend: robust sd of the distances (outliers left out). */
+function noiseSpread(points) {
+  const d = points.filter((p) => !p.outlier).map((p) => Math.abs(p.weight - p.trend)).sort((a, b) => a - b);
+  return d.length ? Math.max(1.4826 * d[Math.floor(d.length / 2)], 0.05) : 0.5;
+}
+
+/**
+ * Noise range: the usual spread of weigh-ins around the trend (± 1 sd), stretched out to every
+ * weigh-in that falls outside it, so you see how far each day's reading wandered.
+ */
+function noiseBand(pts, g, spread) {
+  if (pts.length <= 1) return "";
+  const edge = (p, side) => {
+    const v = p.trend + side * spread;
+    return p.outlier ? v : side > 0 ? Math.max(v, p.weight) : Math.min(v, p.weight);
+  };
+  const up = pts.map((p) => `${g.x(p.time)},${g.y(edge(p, 1))}`);
+  const dn = pts.map((p) => `${g.x(p.time)},${g.y(edge(p, -1))}`).reverse();
+  return `<polygon points="${up.concat(dn).join(" ")}" style="fill:var(--teal)" opacity=".22"/>`;
+}
+
+/** Average trend weight and change over the part of the chart on screen. */
+function renderRangeStats(pts, t0, t1) {
+  const inside = pts.filter((p) => p.time >= t0 && p.time <= t1);
+  $("rangeStats").hidden = inside.length < 2;
+  if (inside.length < 2) return;
+  const first = inside[0], last = inside[inside.length - 1];
+  const avg = inside.reduce((a, p) => a + p.trend, 0) / inside.length;
+  $("stAvg").textContent = `${nf(avg)} kg`;
+  $("stDiff").textContent = `${last.trend - first.trend > 0 ? "+" : ""}${nf(last.trend - first.trend)} kg`;
+  const day = (ms) => new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  $("stDates").textContent = `${day(first.time)} – ${day(last.time)}`;
+}
+
+function renderLegend() {
+  const band = settings.band === "certainty" ? "Band: where your real weight is, 95% sure." : "Band: noise range, where your weigh-ins fall around the trend.";
+  $("legend").textContent = `${band} Fainter line: fewer weigh-ins, less certain. Dotted: no weigh-ins for more than 4 days.`;
 }
 
 /** The points to draw and the time span: the zoomed view if there is one, else the chosen range. */
@@ -626,6 +676,7 @@ function renderTrendSettings(p) {
   }
   $("auto").checked = settings.auto;
   $("mode").value = settings.mode;
+  $("bandSel").value = settings.band;
   renderMethodControls();
 }
 
@@ -663,7 +714,7 @@ function onSlider(e) {
 
 function resetTrendSettings() {
   settings.manual = {}; settings.auto = true; settings.mode = "smooth";
-  settings.method = "kalman"; settings.days = {}; settings.compare = ""; commit();
+  settings.method = "kalman"; settings.days = {}; settings.compare = ""; settings.band = "noise"; commit();
   toast("Trend settings back to the defaults.");
 }
 
@@ -1071,6 +1122,7 @@ function bindEvents() {
   $("goal").addEventListener("change", setGoal);
   $("auto").addEventListener("change", () => { settings.auto = $("auto").checked; commit(); });
   $("mode").addEventListener("change", () => { settings.mode = $("mode").value; commit(); });
+  $("bandSel").addEventListener("change", () => { settings.band = $("bandSel").value; commit(); });
   $("method").addEventListener("change", setMethod);
   $("sl-days").addEventListener("input", setDays);
   $("compare").addEventListener("change", setCompare);
