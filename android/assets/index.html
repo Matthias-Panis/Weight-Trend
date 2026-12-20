@@ -363,7 +363,7 @@ details.adv > * + *{margin-top:12px}
     </section>
     <section class="set">
       <h2>Goal planner</h2>
-      <p class="note">Pace and kcal are the same plan: move one and the other follows.</p>
+      <p class="note">Pace and kcal are the same plan: move one and the other follows. Your plan is kept. <button class="link" id="whatIfNow" type="button">Use my current pace</button></p>
       <div class="sl"><label for="whatIf">Pace <b id="whatIfV" hidden></b><span class="vf"><input id="whatIfN" type="text" inputmode="decimal" autocomplete="off" aria-label="Pace in kg per week"><span>kg/week</span></span></label><input type="range" id="whatIf" min="-1.5" max="1" step="0.01"></div>
       <div class="sl"><label for="whatIfKcal">Per day <b id="whatIfKcalV" hidden></b><span class="vf"><input id="whatIfKcalN" type="text" inputmode="decimal" autocomplete="off" aria-label="Kcal per day"><span>kcal</span></span></label><input type="range" id="whatIfKcal" min="-1650" max="1100" step="10"></div>
       <p class="zone" id="whatIfZone"><i></i><span><b id="whatIfZoneT"></b> <span id="whatIfZoneD"></span></span></p>
@@ -1286,8 +1286,24 @@ function resetTrendSettings() {
 
 // ---------- Predictions ----------
 const PRED_WEEKS = [1, 2, 4, 8, 12];
-let whatIfPace = null; // kg/week chosen on the "what if" sliders; null = the current pace
-let whatIfStick = 80; // adherence: % of the plan you really do: the planned deficit or surplus, times this
+// The Goal planner's plan, kept in the settings: pace (kg/week; null = start from your current pace)
+// and adherence (% of the plan you really do: the planned deficit or surplus, times this).
+let whatIfPace = null;
+let whatIfStick = 80;
+function loadPlan() {
+  const plan = settings.plan || {};
+  if (Number.isFinite(plan.pace)) whatIfPace = plan.pace;
+  if (Number.isFinite(plan.stick)) whatIfStick = plan.stick;
+}
+function savePlan() {
+  const plan = settings.plan || {};
+  if (plan.pace === whatIfPace && plan.stick === whatIfStick) return;
+  settings.plan = { pace: whatIfPace, stick: whatIfStick }; persist();
+}
+function useCurrentPace() {
+  const last = lastRes.points[lastRes.points.length - 1];
+  whatIfPace = Math.round(last.slopePerWeek * 100) / 100; renderWhatIf(last);
+}
 
 /** Forecast at a future time with the chosen method (the Kalman filter has its own forecast). */
 function forecastAt(at) {
@@ -1297,13 +1313,13 @@ function forecastAt(at) {
 const dateLong = (ms) => new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
 const signed = (x, d = 2) => { const r = Math.abs(x) < 0.5 * 10 ** -d ? 0 : x; return `${r > 0 ? "+" : ""}${nf(r, d)}`; };
 
-function renderPredictions(resetWhatIf) {
+function renderPredictions() {
   const last = lastRes && lastRes.points[lastRes.points.length - 1];
   const enough = last && lastRes.points.length >= 7;
   $("predEmpty").hidden = !!enough;
   $("predBody").hidden = !enough;
   if (!enough) return;
-  if (resetWhatIf || whatIfPace === null) whatIfPace = Math.round(last.slopePerWeek * 20) / 20;
+  if (whatIfPace === null) whatIfPace = Math.round(last.slopePerWeek * 100) / 100; // no plan yet: start from your pace
   $("predGoal").innerHTML = goalPrediction(last);
   drawForecastChart(last);
   $("predTable").innerHTML = forecastRows(last);
@@ -1451,6 +1467,7 @@ function renderWhatIf(last) {
     : `Adherence: how well you stick to the plan. At ${whatIfStick}% only ${whatIfStick}% of the planned ${pace < 0 ? "deficit" : "surplus"} really happens: ${kcalSigned(real)} a day. `)
     + `The pace is where you start: a ${pace < 0 ? "lighter" : "heavier"} body burns ${pace < 0 ? "less" : "more"} (about ${BURN_PER_KG} kcal a day per kilo), so the same eating ${pace < 0 ? "loses" : "gains"} slower over time and levels off. The band shows everything between your adherence and following the plan exactly.${settings.goal ? "" : " Set a goal weight in Trend settings to see the date you reach it."}`;
   drawWhatIfChart(last, pace, real);
+  savePlan();
 }
 
 /** The plan as a chart: the trend so far, then the plan (dashed) and a band down to how well you stick to it. */
@@ -1559,7 +1576,7 @@ function openPage(name) {
   $(`page-${name}`).scrollTop = 0;
   markTab(MORE_PAGES.includes(name) ? "more" : name);
   if (name === "debug") renderDebug();
-  if (name === "predict") renderPredictions(true);
+  if (name === "predict") renderPredictions();
   if (name === "more") renderAbout();
 }
 
@@ -2088,6 +2105,7 @@ function bindEvents() {
   $("whatIf").addEventListener("input", onWhatIf);
   $("whatIfKcal").addEventListener("input", onWhatIfKcal);
   $("whatIfStick").addEventListener("input", onWhatIfStick);
+  $("whatIfNow").addEventListener("click", useCurrentPace);
   for (const id of ["whatIfN", "whatIfKcalN", "whatIfStickN"]) {
     $(id).addEventListener("input", () => onTyped(id));
     // on leaving the field, show the value as the planner uses it (rounded, kept within limits)
@@ -2318,6 +2336,7 @@ function start() {
   hcRender();
   hcSync();
   fillSettings();
+  loadPlan();
   const fs = frameSize(); $("dbgFrame").value = fs ? (["360x780","384x824","393x852","412x915","480x1000","768x1024"].includes(`${fs.w}x${fs.h}`) ? `${fs.w}x${fs.h}` : "") : "";
   $("dbgFrame").addEventListener("change", onFramePick);
   new ResizeObserver(() => lastRes && drawChart(lastRes)).observe($("chart"));
