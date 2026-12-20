@@ -1,11 +1,19 @@
-// Strips the TypeScript types from core/weightTrend.ts so the Android WebView
-// (and any plain <script>) can load it. Usage: node scripts/build-engine.mjs <out.js> [more.js ...]
+// Strips the TypeScript types from the core (core/weightTrend.ts, then core/methods.ts) and joins
+// them into one plain script, so the Android WebView (and any plain <script>) can load it.
+// Usage: node scripts/build-engine.mjs <out.js> [more.js ...]
 import { stripTypeScriptTypes } from "node:module";
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-const src = fileURLToPath(new URL("../core/weightTrend.ts", import.meta.url));
+const FILES = ["weightTrend.ts", "methods.ts"]; // in dependency order
 const outs = process.argv.slice(2);
 if (!outs.length) throw new Error("Usage: node scripts/build-engine.mjs <out.js> [more.js ...]");
-const js = stripTypeScriptTypes(readFileSync(src, "utf8")).replace(/^export /gm, "");
-for (const out of outs) writeFileSync(out, "// Generated from core/weightTrend.ts. Do not edit.\n" + js);
+
+/** One file as plain script: no types, no imports (the files share one scope), no `export`. */
+function plain(name) {
+  const src = readFileSync(fileURLToPath(new URL(`../core/${name}`, import.meta.url)), "utf8");
+  return stripTypeScriptTypes(src).replace(/^import .*$/gm, "").replace(/^export /gm, "");
+}
+
+const js = FILES.map(plain).join("\n");
+for (const out of outs) writeFileSync(out, "// Generated from core/*.ts. Do not edit.\n" + js);

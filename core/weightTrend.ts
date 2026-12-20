@@ -59,10 +59,10 @@ export interface TrendResult {
 
 type Vec = [number, number];
 type Mat = [number, number, number, number]; // [a, b, c, d] = [[a, b], [c, d]]
-type Obs = { time: number; weight: number };
+export type Obs = { time: number; weight: number };
 type State = { x: Vec; P: Mat };
 
-const DAY_MS = 86_400_000;
+export const DAY_MS = 86_400_000;
 
 // ---------- Input ----------
 
@@ -74,7 +74,8 @@ function toMs(t: Date | string | number): number {
   return ms;
 }
 
-function prepare(data: Measurement[]): Obs[] {
+/** Times in ms, invalid weights dropped, sorted by time. */
+export function prepare(data: Measurement[]): Obs[] {
   return data
     .map((m) => ({ time: toMs(m.time), weight: m.weight }))
     .filter((m) => Number.isFinite(m.weight) && m.weight > 0)

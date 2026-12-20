@@ -28,6 +28,7 @@ EMA (α = 0.1) and 0.65 kg for the raw readings.
 | Path | What |
 | --- | --- |
 | `core/weightTrend.ts` | The trend engine. No dependencies, plain TypeScript that Node can run directly. |
+| `core/methods.ts` | Other averages next to the Kalman filter: exponential moving average (Hacker's Diet), moving average, moving median, Holt double exponential and robust LOESS, plus `estimateTrendParams`. |
 | `test/` | Tests (`npm test`). |
 | `android/` | The Android app: a WebView UI (`assets/index.html`) plus a Java bridge for storage and Health Connect. |
 | `demo/` | An interactive web demo: paste your own data, tune the settings, compare with an EMA. |
@@ -45,6 +46,17 @@ const now = res.points.at(-1);                  // { trend, trendSd, slopePerWee
 forecast(data, Date.now() + 28 * 86_400_000, { params });  // { trend, trendSd }
 daysToGoal(res, 78);                            // days, or null if not heading there
 ```
+
+## Other averaging methods
+
+`computeTrendWith(data, { method, days, mode })` from `core/methods.ts` gives the same result shape
+for `"kalman"`, `"ema"`, `"sma"`, `"median"`, `"holt"` and `"loess"`. All of them work on irregular
+weigh-ins and skip outliers (more than a few robust sd's from the median of the week before).
+
+The app estimates the Kalman settings with `estimateTrendParams`: the scale noise is how far weigh-ins
+wander from the median of the surrounding two weeks. Maximum likelihood (`estimateParams`) is better
+at predicting tomorrow's weigh-in, but on real data with water weight that comes and goes over a few
+days it follows every swing.
 
 ## The Android app
 

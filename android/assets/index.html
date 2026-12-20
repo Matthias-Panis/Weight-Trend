@@ -6,6 +6,7 @@
 <title>Weight trend</title>
 <style>
 :root{color-scheme:light;--bg:#fff7f4;--card:#ffffff;--ink:#1a1817;--mute:#6b5d58;--teal:#0d7680;--tealtx:#0d7680;--claret:#990f3d;--line:#efd9d2;--header:#0d7680;--toastlink:#5fd0d6}
+[hidden]{display:none!important}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,Roboto,sans-serif;overflow-x:hidden}
 header{background:var(--header);color:#fff;padding:18px 18px 22px}
@@ -137,13 +138,19 @@ input[type=range]{min-height:32px;padding:0;border:0;background:none;accent-colo
 <div class="page" id="page-trend" hidden>
   <div class="bar"><button class="back" type="button" aria-label="Back">←</button><h1>Trend settings</h1></div>
   <section class="set">
+    <div><label for="method">Averaging method</label><select id="method"></select><p class="note" id="methodAbout"></p></div>
+    <div class="sl" id="daysRow"><label for="sl-days">Window <b id="v-days"></b></label><input type="range" id="sl-days" min="3" max="60" step="1">
+      <p class="note">How many days the average looks at. Longer: calmer, but slower to follow a change.</p></div>
+    <div><label for="compare">Compare in the chart with (dashed line)</label><select id="compare"></select></div>
+  </section>
+  <section class="set">
     <div><label for="goal">Goal weight (kg)</label><input id="goal" type="text" inputmode="decimal" placeholder="e.g. 78"></div>
-    <div><label for="mode">Trend line</label>
+    <div id="modeRow"><label for="mode">Trend line</label>
       <select id="mode"><option value="smooth">Smoothed in hindsight</option><option value="filter">Live (as on the day)</option></select>
     </div>
   </section>
   <section class="set">
-    <label class="chk"><input id="auto" type="checkbox" checked> Estimate the settings below from my data (from 30 weigh-ins)</label>
+    <label class="chk" id="autoRow"><input id="auto" type="checkbox" checked> Estimate the settings below from my data (from 30 weigh-ins)</label>
     <div id="sliders"></div>
     <div class="row"><button class="sec" id="reset" type="button">Back to defaults</button></div>
   </section>
@@ -209,9 +216,9 @@ const store = {
 const readJson = (k, d) => { try { return JSON.parse(store.get(k)) ?? d; } catch (e) { return d; } };
 
 let items = readJson("measurements", []); // [{id, t, w}]
-let settings = Object.assign({ goal: null, auto: true, range: 90, est: null, estN: 0, estV: 0, hidden: [], lastSync: 0, mode: "smooth", manual: {} }, readJson("settings", {}));
+let settings = Object.assign({ goal: null, auto: true, range: 90, est: null, estN: 0, estV: 0, hidden: [], lastSync: 0, mode: "smooth", manual: {}, method: "kalman", days: {}, compare: "" }, readJson("settings", {}));
 /** Bump when the estimate changes, so a cached estimate from an older version is recomputed. */
-const EST_VERSION = 2;
+const EST_VERSION = 3;
 let shown = 30;
 let lastRes = null;
 
@@ -228,27 +235,40 @@ const num = (s) => { const v = parseFloat(String(s).replace(",", ".")); return N
 const toData = (list) => list.map((m) => ({ time: m.t, weight: m.w }));
 
 // ---------- Trend ----------
-const usesEstimate = () => settings.auto && items.length >= 30;
+const autoEstimate = () => settings.auto && items.length >= 30;
+/** Is the Kalman filter in use with settings estimated from the data? */
+const usesEstimate = () => settings.method === "kalman" && autoEstimate();
+const methodDays = (m) => settings.days[m] ?? methodInfo(m).defaultDays;
+let compareRes = null; // the trend with the comparison method, or null
 
 /** The settings from the sliders (defaults where not set). */
 const manualParams = () => ({ ...DEFAULT_PARAMS, ...settings.manual });
 
-function params() {
+/** The settings for the chosen method; only the Kalman filter estimates them from the data. */
+function params() { return paramsFor(settings.method); }
+const paramsFor = (method) => (method === "kalman" ? kalmanParams() : manualParams());
+
+function kalmanParams() {
   const manual = manualParams();
-  if (!usesEstimate()) return manual;
+  if (!autoEstimate()) return manual;
   if (!settings.est || settings.estN !== items.length || settings.estV !== EST_VERSION) {
-    settings.est = estimateParams(toData(items));
+    settings.est = estimateTrendParams(toData(items)); // aims at a calm trend, not at predicting tomorrow
     settings.estN = items.length; settings.estV = EST_VERSION; persist();
   }
   // The outlier filter is always the user's choice; the noise settings come from the estimate.
   return { ...settings.est, outlierThreshold: manual.outlierThreshold };
 }
 
+function trendWith(method, data, p) {
+  return computeTrendWith(data, { params: p, mode: settings.mode, method, days: methodDays(method) });
+}
+
 function render() {
   items.sort((a, b) => a.t - b.t);
   const data = toData(items);
   const p = params();
-  const res = computeTrend(data, { params: p, mode: settings.mode });
+  const res = trendWith(settings.method, data, p);
+  compareRes = settings.compare && settings.compare !== settings.method ? trendWith(settings.compare, data, paramsFor(settings.compare)) : null;
   lastRes = res;
   renderHeader(res, data, p);
   renderParamsNote(p);
@@ -270,7 +290,10 @@ function renderHeader(res, data, p) {
   const goal = settings.goal;
   const days = goal ? daysToGoal(res, goal) : null;
   if (goal && days !== null) renderGoalDate(goal, last.time + days * DAY);
-  else renderForecast(forecast(data, last.time + 28 * DAY, { params: p }));
+  else {
+    const at = last.time + 28 * DAY;
+    renderForecast(settings.method === "kalman" ? forecast(data, at, { params: p }) : forecastFromResult(res, at));
+  }
 }
 
 function renderPace(pts, last) {
@@ -293,12 +316,19 @@ function renderForecast(f) {
 }
 
 function renderParamsNote(p) {
-  $("params").textContent = usesEstimate()
+  $("params").textContent = methodNote(p) + (compareRes ? ` Dashed: ${methodInfo(settings.compare).name}.` : "");
+}
+
+function methodNote(p) {
+  if (settings.method !== "kalman") {
+    const info = methodInfo(settings.method);
+    return `${info.name}, ${methodDays(settings.method)}-day window${info.usesMode ? (settings.mode === "smooth" ? ", smoothed in hindsight" : ", live") : ""}.`;
+  }
+  return usesEstimate()
     ? `Noise estimated from your data: scale ± ${nf(p.measurementSd, 2)} kg per day.`
     : `Default settings (scale ± ${nf(p.measurementSd, 2)} kg). From 30 weigh-ins the app adapts to your data.`;
 }
 
-// ---------- Chart ----------
 function drawChart(res) {
   const svg = $("chart"), W = svg.clientWidth, H = svg.clientHeight;
   const all = res.points;
@@ -306,7 +336,7 @@ function drawChart(res) {
   const { pts, t0, t1 } = chartWindow(all);
   const { lo, hi } = weightRange(pts);
   const g = chartGeometry(W, H, t0, t1, lo, hi);
-  const data = band(pts, g) + dots(pts, g) + trendLine(pts, g) + lastDot(pts, g);
+  const data = band(pts, g) + dots(pts, g) + compareLine(t0, t1, g) + trendLine(pts, g) + lastDot(pts, g);
   svg.innerHTML = yGrid(g) + xLabels(g) + goalLine(g) + plotClip(g) + `<g clip-path="url(#plot)">${data}</g>`;
 }
 
@@ -399,6 +429,15 @@ function band(pts, g) {
 
 function dots(pts, g) {
   return pts.map((p) => `<circle cx="${g.x(p.time)}" cy="${g.cy(p.weight)}" r="2.8" ${p.outlier ? 'fill="none" stroke="var(--claret)" stroke-width="1.5"' : 'fill="var(--ink)" opacity=".4"'}/>`).join("");
+}
+
+/** The comparison method as a dashed line (clipped to the plot like the rest). */
+function compareLine(t0, t1, g) {
+  if (!compareRes) return "";
+  const margin = 31 * DAY;
+  const pts = compareRes.points.filter((p) => p.time >= t0 - margin && p.time <= t1 + margin);
+  if (pts.length < 2) return "";
+  return `<polyline points="${pts.map((p) => `${g.x(p.time)},${g.y(p.trend)}`).join(" ")}" fill="none" stroke="var(--mute)" stroke-width="2" stroke-dasharray="5 4" stroke-linejoin="round"/>`;
 }
 
 function trendLine(pts, g) {
@@ -500,7 +539,8 @@ function sliderValue(d, pos) {
 }
 
 function buildSliders() {
-  $("sliders").innerHTML = SLIDERS.map((d) => `<div class="sl"><label for="sl-${d.key}">${d.label} <b id="v-${d.key}"></b></label>`
+  $("method").innerHTML = METHODS.map((m) => `<option value="${m.id}">${m.name}</option>`).join("");
+  $("sliders").innerHTML = SLIDERS.map((d) => `<div class="sl"${d.key === "outlierThreshold" ? "" : " data-kalman"}><label for="sl-${d.key}">${d.label} <b id="v-${d.key}"></b></label>`
     + `<input type="range" id="sl-${d.key}" data-key="${d.key}" min="0" max="${SLIDER_STEPS}"><p class="note">${d.hint}</p></div>`).join("");
 }
 
@@ -512,7 +552,28 @@ function renderTrendSettings(p) {
   }
   $("auto").checked = settings.auto;
   $("mode").value = settings.mode;
+  renderMethodControls();
 }
+
+/** Method, window and comparison; Kalman-only controls are hidden for the other methods. */
+function renderMethodControls() {
+  const info = methodInfo(settings.method), kalman = info.id === "kalman";
+  $("method").value = info.id;
+  $("methodAbout").textContent = info.about;
+  $("daysRow").hidden = kalman;
+  $("sl-days").value = methodDays(info.id);
+  $("v-days").textContent = `${methodDays(info.id)} days`;
+  $("modeRow").hidden = !info.usesMode;
+  $("autoRow").hidden = !kalman;
+  for (const row of document.querySelectorAll("#sliders [data-kalman]")) row.hidden = !kalman;
+  $("compare").innerHTML = `<option value="">Nothing</option>` + METHODS.filter((m) => m.id !== info.id)
+    .map((m) => `<option value="${m.id}">${m.name}</option>`).join("");
+  $("compare").value = settings.compare !== info.id ? settings.compare : "";
+}
+
+function setMethod() { settings.method = $("method").value; commit(); }
+function setDays() { settings.days = { ...settings.days, [settings.method]: +$("sl-days").value }; commit(); }
+function setCompare() { settings.compare = $("compare").value; commit(); }
 
 /** Moving a noise slider switches the estimate off, starting from the values that were in use. */
 function onSlider(e) {
@@ -527,7 +588,8 @@ function onSlider(e) {
 }
 
 function resetTrendSettings() {
-  settings.manual = {}; settings.auto = true; settings.mode = "smooth"; commit();
+  settings.manual = {}; settings.auto = true; settings.mode = "smooth";
+  settings.method = "kalman"; settings.days = {}; settings.compare = ""; commit();
   toast("Trend settings back to the defaults.");
 }
 
@@ -603,6 +665,7 @@ function debugTrend() {
   const out = pts.filter((x) => x.outlier).length;
   const bad = pts.filter((x) => !Number.isFinite(x.trend) || !Number.isFinite(x.trendSd)).length;
   return [
+    `Method: ${methodInfo(settings.method).name}${settings.method === "kalman" ? "" : `, ${methodDays(settings.method)} days`} · compare: ${settings.compare || "none"}`,
     `Trend: ${usesEstimate() ? `estimated from ${settings.estN} weigh-ins (v${settings.estV})` : "manual settings"} · line: ${settings.mode}`,
     `Settings: scale ± ${p.measurementSd.toFixed(3)} kg · weight ${p.levelSd.toPrecision(3)} · pace ${p.slopeSd.toPrecision(3)} · outliers > ${p.outlierThreshold} sd`,
     `Outliers: ${out} of ${pts.length} (${pts.length ? Math.round(out / pts.length * 100) : 0}%) · log-likelihood ${lastRes.logLikelihood.toFixed(1)} · not a number: ${bad}`,
@@ -817,6 +880,9 @@ function bindEvents() {
   $("goal").addEventListener("change", setGoal);
   $("auto").addEventListener("change", () => { settings.auto = $("auto").checked; commit(); });
   $("mode").addEventListener("change", () => { settings.mode = $("mode").value; commit(); });
+  $("method").addEventListener("change", setMethod);
+  $("sl-days").addEventListener("input", setDays);
+  $("compare").addEventListener("change", setCompare);
   $("sliders").addEventListener("input", onSlider);
   $("reset").addEventListener("click", resetTrendSettings);
   $("menuBtn").addEventListener("click", openDrawer);
