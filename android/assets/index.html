@@ -23,7 +23,14 @@ h2{font-size:17px;margin:0 0 10px}
 .chips button{flex:1;min-height:36px;border-radius:18px;border:1px solid var(--line);background:none;color:var(--ink);font:inherit;font-size:14px}
 .chips button.on{background:var(--teal);border-color:var(--teal);color:#fff}
 #chart{width:100%;height:230px;display:block;touch-action:pan-y;user-select:none;-webkit-user-select:none}
-#chart text{fill:var(--mute);font:12px system-ui,sans-serif}
+#chart text,#predChart text{fill:var(--mute);font:12px system-ui,sans-serif}
+#predChart{width:100%;height:220px;display:block}
+.big2{font-size:30px;font-weight:800;line-height:1.15}
+.ptable{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.ptable td{padding:7px 0;border-top:1px solid var(--line)}
+.ptable tr:first-child td{border-top:0}
+.ptable td:nth-child(2){font-weight:700;text-align:right;white-space:nowrap}
+.ptable td:nth-child(3){color:var(--mute);text-align:right;font-size:14px;padding-left:10px;white-space:nowrap}
 .add{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:10px}
 input,textarea,select{font:inherit;font-size:16px;width:100%;min-height:48px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
 #t{font-size:15px;padding:8px}
@@ -121,6 +128,7 @@ input[type=range]{min-height:32px;padding:0;border:0;background:none;accent-colo
 <nav id="drawer" aria-label="Menu">
   <h1>Weight trend</h1>
   <button class="nav" data-page="list" type="button"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>Weigh-ins</button>
+  <button class="nav" data-page="predict" type="button"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>Predictions</button>
   <button class="nav" data-page="trend" type="button"><svg viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>Trend settings</button>
   <button class="nav" data-page="health" type="button"><svg viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>Health Connect<span class="dot" id="navHealthDot" hidden></span></button>
   <button class="nav" data-page="data" type="button"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Import and export</button>
@@ -134,6 +142,32 @@ input[type=range]{min-height:32px;padding:0;border:0;background:none;accent-colo
     <ul id="list"></ul>
     <button class="sec" id="more" type="button" hidden>Show more</button>
   </section>
+</div>
+
+<div class="page" id="page-predict" hidden>
+  <div class="bar"><button class="back" type="button" aria-label="Back">←</button><h1>Predictions</h1></div>
+  <section id="predEmpty" hidden><p class="note">Add a few weeks of weigh-ins to see predictions.</p></section>
+  <div id="predBody">
+    <section>
+      <h2>Goal</h2>
+      <div id="predGoal"></div>
+    </section>
+    <section>
+      <h2>Next 12 weeks</h2>
+      <svg id="predChart" role="img" aria-label="Forecast of your weight"></svg>
+      <p class="note">Shaded: where your weight will be, 95% sure, if you keep your current pace. It widens because the pace itself can change.</p>
+      <table class="ptable" id="predTable"></table>
+    </section>
+    <section>
+      <h2>Pace</h2>
+      <table class="ptable" id="predPace"></table>
+    </section>
+    <section class="set">
+      <h2>What if</h2>
+      <div class="sl"><label for="whatIf">Pace <b id="whatIfV"></b></label><input type="range" id="whatIf" min="-1.5" max="1" step="0.05"></div>
+      <p id="whatIfText"></p>
+    </section>
+  </div>
 </div>
 
 <div class="page" id="page-trend" hidden>
@@ -260,6 +294,8 @@ function kalmanParams() {
   return { ...settings.est, outlierThreshold: manual.outlierThreshold };
 }
 
+let lastData = [], lastParams = null; // the data and settings of the last render, for the predictions
+
 function trendWith(method, data, p) {
   return computeTrendWith(data, { params: p, mode: settings.mode, method, days: methodDays(method) });
 }
@@ -276,6 +312,8 @@ function render() {
   drawChart(res);
   renderList(res);
   renderTrendSettings(p);
+  lastData = data; lastParams = p;
+  if (currentPage === "predict") renderPredictions();
   if (currentPage === "debug") renderDebug();
 }
 
@@ -629,6 +667,122 @@ function resetTrendSettings() {
   toast("Trend settings back to the defaults.");
 }
 
+// ---------- Predictions ----------
+const PRED_WEEKS = [1, 2, 4, 8, 12];
+let whatIfPace = null; // kg/week chosen on the "what if" slider; null = the current pace
+
+/** Forecast at a future time with the chosen method (the Kalman filter has its own forecast). */
+function forecastAt(at) {
+  return settings.method === "kalman" ? forecast(lastData, at, { params: lastParams }) : forecastFromResult(lastRes, at);
+}
+
+const dateLong = (ms) => new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
+const signed = (x, d = 2) => `${x > 0 ? "+" : ""}${nf(x, d)}`;
+
+function renderPredictions(resetWhatIf) {
+  const last = lastRes && lastRes.points[lastRes.points.length - 1];
+  const enough = last && lastRes.points.length >= 7;
+  $("predEmpty").hidden = !!enough;
+  $("predBody").hidden = !enough;
+  if (!enough) return;
+  if (resetWhatIf || whatIfPace === null) whatIfPace = Math.round(last.slopePerWeek * 20) / 20;
+  $("predGoal").innerHTML = goalPrediction(last);
+  drawForecastChart(last);
+  $("predTable").innerHTML = forecastRows(last);
+  $("predPace").innerHTML = paceRows(last);
+  renderWhatIf(last);
+}
+
+/** Days until the goal at a pace in kg/week, or null when that pace does not get there. */
+function daysAtPace(last, goal, perWeek) {
+  const gap = goal - last.trend;
+  if (gap === 0) return 0;
+  if (!perWeek || Math.sign(gap) !== Math.sign(perWeek)) return null;
+  return gap / (perWeek / 7);
+}
+
+/** The goal date at the current pace, with the range that follows from the pace's uncertainty. */
+function goalPrediction(last) {
+  const goal = settings.goal;
+  if (!goal) return `<p class="note">Set a goal weight in Trend settings to see when you will reach it.</p>`;
+  const pace = last.slopePerWeek, sd = last.slopeSdPerWeek;
+  const days = daysAtPace(last, goal, pace);
+  const togo = `${nf(Math.abs(goal - last.trend))} kg to go to ${nf(goal)} kg.`;
+  if (days === null) return `<div class="big2">Not at this pace</div><p class="note">${togo} At ${signed(pace)} kg per week you are moving away from it.</p>`;
+  const fast = daysAtPace(last, goal, pace + Math.sign(pace) * 2 * sd);
+  const slow = daysAtPace(last, goal, pace - Math.sign(pace) * 2 * sd);
+  const range = slow === null
+    ? `Could be as early as ${dateLong(last.time + fast * DAY)}, but your pace is not certain enough to say how late.`
+    : `Most likely between ${dateLong(last.time + fast * DAY)} and ${dateLong(last.time + slow * DAY)}.`;
+  return `<div class="big2">${dateLong(last.time + days * DAY)}</div><p class="note">${togo} In ${Math.round(days / 7)} weeks at ${signed(pace)} kg per week. ${range}</p>`;
+}
+
+function forecastRows(last) {
+  return PRED_WEEKS.map((w) => {
+    const f = forecastAt(last.time + w * 7 * DAY);
+    return `<tr><td>${w === 1 ? "1 week" : `${w} weeks`} <small class="note">${new Date(f.time).toLocaleDateString(undefined, { day: "numeric", month: "short" })}</small></td>`
+      + `<td>${nf(f.trend)} kg</td><td>± ${nf(2 * f.trendSd)}</td></tr>`;
+  }).join("");
+}
+
+/** The trend at the last point at or before t. */
+function trendAt(t) {
+  let found = null;
+  for (const p of lastRes.points) { if (p.time <= t) found = p; else break; }
+  return found;
+}
+
+function paceRows(last) {
+  const rows = [[`Now`, `${signed(last.slopePerWeek)} kg/wk`, `± ${nf(2 * last.slopeSdPerWeek, 2)}`]];
+  for (const days of [30, 90, 365]) {
+    const then = trendAt(last.time - days * DAY);
+    if (!then || last.time - then.time < days * DAY * 0.8) continue;
+    const change = last.trend - then.trend;
+    rows.push([`Last ${days === 365 ? "year" : `${days} days`}`, `${signed(change, 1)} kg`, `${signed(change / ((last.time - then.time) / DAY) * 7)}/wk`]);
+  }
+  rows.push([`Per month at current pace`, `${signed(last.slopePerWeek * 30.44 / 7, 1)} kg`, ""]);
+  return rows.map((r) => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join("");
+}
+
+function renderWhatIf(last) {
+  $("whatIf").value = whatIfPace;
+  $("whatIfV").textContent = `${signed(whatIfPace)} kg/week`;
+  const in12 = last.trend + whatIfPace * 12;
+  let txt = `In 12 weeks you would weigh ${nf(in12)} kg.`;
+  if (settings.goal) {
+    const days = daysAtPace(last, settings.goal, whatIfPace);
+    txt += days === null ? ` You would not reach ${nf(settings.goal)} kg at this pace.`
+      : ` You would reach ${nf(settings.goal)} kg on ${dateLong(last.time + days * DAY)} (in ${Math.round(days / 7)} weeks).`;
+  }
+  $("whatIfText").textContent = txt;
+}
+
+function onWhatIf() { whatIfPace = +$("whatIf").value; renderWhatIf(lastRes.points[lastRes.points.length - 1]); }
+
+/** The last 8 weeks of the trend and the next 12 weeks as a widening cone. */
+function drawForecastChart(last) {
+  const svg = $("predChart"), W = svg.clientWidth, H = svg.clientHeight;
+  if (!W) return;
+  const t0 = last.time - 56 * DAY, t1 = last.time + 84 * DAY;
+  const past = lastRes.points.filter((p) => p.time >= t0);
+  const future = [];
+  for (let d = 0; d <= 84; d += 3) future.push(forecastAt(last.time + d * DAY));
+  let lo = Infinity, hi = -Infinity;
+  for (const p of past) { lo = Math.min(lo, p.trend - 2 * p.trendSd); hi = Math.max(hi, p.trend + 2 * p.trendSd); }
+  for (const f of future) { lo = Math.min(lo, f.trend - 2 * f.trendSd); hi = Math.max(hi, f.trend + 2 * f.trendSd); }
+  if (settings.goal && settings.goal > lo - 3 && settings.goal < hi + 3) { lo = Math.min(lo, settings.goal); hi = Math.max(hi, settings.goal); }
+  lo = Math.floor(lo - 0.3); hi = Math.ceil(hi + 0.3); if (hi - lo < 2) { hi += 1; lo -= 1; }
+  const g = chartGeometry(W, H, t0, t1, lo, hi);
+  const pt = (t, v) => `${g.x(t)},${g.y(v)}`;
+  const cone = future.map((f) => pt(f.time, f.trend + 2 * f.trendSd)).concat(future.map((f) => pt(f.time, f.trend - 2 * f.trendSd)).reverse());
+  svg.innerHTML = yGrid(g) + xLabels(g) + goalLine(g)
+    + `<line x1="${g.x(last.time)}" x2="${g.x(last.time)}" y1="${g.T}" y2="${g.H - g.B}" stroke="var(--line)" stroke-dasharray="3 3"/>`
+    + `<polygon points="${cone.join(" ")}" style="fill:var(--teal)" opacity=".2"/>`
+    + `<polyline points="${past.map((p) => pt(p.time, p.trend)).join(" ")}" fill="none" stroke="var(--tealtx)" stroke-width="3" stroke-linejoin="round"/>`
+    + `<polyline points="${future.map((f) => pt(f.time, f.trend)).join(" ")}" fill="none" stroke="var(--tealtx)" stroke-width="2.5" stroke-dasharray="6 5"/>`
+    + `<circle cx="${g.x(last.time)}" cy="${g.y(last.trend)}" r="5" fill="var(--tealtx)"/>`;
+}
+
 // ---------- Side menu and pages ----------
 let currentPage = null;
 
@@ -643,6 +797,7 @@ function openPage(name) {
   $(`page-${name}`).hidden = false;
   $(`page-${name}`).scrollTop = 0;
   if (name === "debug") renderDebug();
+  if (name === "predict") renderPredictions(true);
 }
 
 function closePage() {
@@ -926,6 +1081,7 @@ function bindEvents() {
   $("drawer").addEventListener("click", onNav);
   for (const b of document.querySelectorAll(".page .back")) b.addEventListener("click", closePage);
   $("hcSyncNow").addEventListener("click", hcSync);
+  $("whatIf").addEventListener("input", onWhatIf);
   $("dbgCopy").addEventListener("click", shareDebug);
   $("dbgEst").addEventListener("click", estimateAgain);
   $("dbgSync").addEventListener("click", hcSync);
