@@ -24,9 +24,15 @@ header small{font-size:13.5px;font-weight:500;color:var(--mute);letter-spacing:.
 .hbtn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 #sync.busy svg{animation:spin .9s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-#big{font-size:68px;font-weight:700;line-height:1;letter-spacing:-2.5px;margin:6px 0 0;font-variant-numeric:tabular-nums}
-#big span{font-size:18px;font-weight:500;color:var(--mute);letter-spacing:0;margin-left:6px}
-#big em{font-style:normal;font-size:16px;font-weight:500;color:var(--mute);letter-spacing:0;margin-left:10px}
+/* The weight: compact, with this week's change next to it; tap for what the number means */
+#hero{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;margin:4px 0 0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#big{font-size:46px;font-weight:700;line-height:1.05;letter-spacing:-1.5px;font-variant-numeric:tabular-nums}
+#big span{font-size:17px;font-weight:500;color:var(--mute);letter-spacing:0;margin-left:5px}
+#hWeek{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;background:var(--soft);font-size:13.5px;font-weight:600;color:var(--tealtx);font-variant-numeric:tabular-nums;transform:translateY(-6px)}
+#hWeek.away{color:var(--mute)}
+#hWeek:empty{display:none}
+#hInfo{margin:8px 0 0;padding:10px 12px;border-radius:14px;background:var(--field);font-size:13.5px;line-height:1.45;color:var(--mute)}
+#hInfo b{color:var(--ink)}
 .hnote{margin:8px 0 0;font-size:14px;color:var(--mute)}
 /* Header tiles: pace, and goal date or forecast */
 .tiles{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin:16px 0 0}
@@ -41,7 +47,12 @@ header small{font-size:13.5px;font-weight:500;color:var(--mute);letter-spacing:.
 .tile .hzone:empty{display:none}
 .tile b small{display:inline;font-size:13px;font-weight:500;color:var(--tealtx)}
 .tile > span{display:block;font-size:12.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.gbar{height:8px;margin:14px 0 0;border-radius:4px;background:var(--soft);overflow:hidden}
+#goalBar{position:relative;margin-top:30px}
+.gbar{height:8px;border-radius:4px;background:var(--soft);overflow:hidden}
+/* where you are now: a dot on the bar with your progress above it */
+.gnow{position:absolute;top:0;left:0;transform:translateX(-50%);transition:left .4s cubic-bezier(.2,.8,.2,1);pointer-events:none}
+.gnow i{position:absolute;left:50%;top:-4px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:var(--tealtx);box-shadow:0 0 0 3px var(--card)}
+.gnow b{position:absolute;bottom:18px;left:50%;transform:translateX(var(--shift,-50%));white-space:nowrap;font-size:12.5px;font-weight:700;color:var(--tealtx);font-variant-numeric:tabular-nums}
 .gbar i{display:block;height:100%;width:0;border-radius:4px;background:var(--tealtx);transition:width .4s cubic-bezier(.2,.8,.2,1)}
 .gbarL{display:flex;justify-content:space-between;margin-top:6px}
 .gbarL small{font-size:12.5px;font-weight:400}
@@ -297,13 +308,15 @@ body.kb #tabbar{display:none} /* the keyboard is open: give the field the room *
     <div class="hbtns"><button id="shareBtn" class="hbtn" type="button" aria-label="Share as a picture" hidden><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg></button>
     <button id="sync" class="hbtn" type="button" aria-label="Sync with Health Connect" hidden><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.7-4.3M4 5v4h4M4 13a8 8 0 0 0 14.7 4.3M20 19v-4h-4"/></svg></button></div>
   </div>
-  <div id="big">–</div>
+  <div id="hero" role="button" tabindex="0" aria-expanded="false" aria-controls="hInfo"><div id="big">–</div><span id="hWeek"></span></div>
+  <p id="hInfo" hidden></p>
   <p class="hnote" id="hNote" hidden></p>
   <div class="tiles" id="tiles" hidden>
     <div class="tile"><small class="trow"><span>Pace</span><span id="hPlan"></span></small><b id="pace"></b><span id="hKcal"></span><span class="hzone" id="hZone"></span></div>
     <div class="tile"><small id="fcL"></small><b id="fc"></b><span id="fcSub"></span><span id="fcSub2"></span></div>
   </div>
   <div id="goalBar" hidden><div class="gbar" role="progressbar" aria-label="Progress to your goal" aria-valuemin="0" aria-valuemax="100"><i id="gbarFill"></i></div>
+    <div class="gnow" id="gNow"><i></i><b id="gNowL"></b></div>
     <div class="gbarL"><small id="gbarStart"></small><small id="gbarPct"></small></div></div>
 </header>
 
@@ -603,11 +616,13 @@ function renderHeader(res, data, p) {
   const pts = res.points, last = pts[pts.length - 1];
   $("tiles").hidden = !last; $("shareBtn").hidden = !last;
   if (!last) {
-    $("big").textContent = "–"; $("goalBar").hidden = true;
+    $("big").textContent = "–"; $("goalBar").hidden = true; $("hWeek").textContent = ""; $("hInfo").hidden = true;
     headerNote("Your trend appears after your first weigh-in.");
     return;
   }
-  $("big").innerHTML = `${nf(last.trend)}<span>kg</span><em>± ${nf(2 * last.trendSd)}</em>`;
+  $("big").innerHTML = `${nf(last.trend)}<span>kg</span>`;
+  renderWeekChange(pts, last, settings.goal);
+  renderWeightInfo(last);
   headerNote("");
   renderPace(pts, last);
   const goal = settings.goal;
@@ -683,6 +698,26 @@ function renderForecast(f) {
   $("fcSub2").textContent = "at this pace";
 }
 /** Progress from your first trend weight to the goal; hidden without a goal or when it was never ahead of you. */
+/** The change in the trend over the last 7 days, next to the weight; muted when it is away from your goal. */
+function renderWeekChange(pts, last, goal) {
+  const from = trendBetween(pts, last.time - 7 * DAY);
+  if (from === null) { $("hWeek").textContent = ""; return; }
+  const d = last.trend - from;
+  $("hWeek").textContent = Math.abs(d) < 0.05 ? "± 0 this week" : `${d < 0 ? "▼" : "▲"} ${nf(Math.abs(d))} kg this week`;
+  $("hWeek").classList.toggle("away", !!goal && Math.abs(d) >= 0.05 && Math.sign(d) !== Math.sign(goal - last.trend));
+}
+
+/** What the weight means, shown on a tap: the trend, and the range it most likely lies in. */
+function renderWeightInfo(last) {
+  const r = 2 * last.trendSd;
+  $("hInfo").innerHTML = `Your <b>trend weight</b>: your weight without the daily ups and downs of water and food. `
+    + `It is most likely between <b>${nf(last.trend - r)}</b> and <b>${nf(last.trend + r)} kg</b>; that range narrows the more often you weigh in.`;
+}
+function toggleWeightInfo() {
+  const open = $("hInfo").hidden;
+  $("hInfo").hidden = !open; $("hero").setAttribute("aria-expanded", String(open));
+}
+
 function renderGoalBar(pts, last, goal) {
   const start = pts[0].trend, total = goal - start;
   const show = !!goal && Math.abs(total) >= 0.5;
@@ -692,7 +727,11 @@ function renderGoalBar(pts, last, goal) {
   $("gbarFill").style.width = `${done * 100}%`;
   $("goalBar").querySelector(".gbar").setAttribute("aria-valuenow", String(Math.round(done * 100)));
   $("gbarStart").textContent = `Start ${nf(start)} kg`;
-  $("gbarPct").textContent = `${Math.round(done * 100)}% of the way`;
+  $("gbarPct").textContent = `Goal ${nf(goal)} kg`;
+  $("gNow").style.left = `${done * 100}%`;
+  $("gNowL").textContent = `${Math.round(done * 100)}%`;
+  // keep the label inside the bar's ends
+  $("gNow").style.setProperty("--shift", done < 0.06 ? "-20%" : done > 0.94 ? "-80%" : "-50%");
 }
 
 function renderParamsNote(p) {
@@ -2151,6 +2190,8 @@ function bindEvents() {
   $("w").addEventListener("focus", () => { if (!$("w").value) $("t").value = localInputValue(Date.now()); });
   $("list").addEventListener("click", (e) => { const b = e.target.closest(".x"); if (b) deleteWeighIn(b.dataset.id); });
   $("calDays").addEventListener("click", onCalDay);
+  $("hero").addEventListener("click", toggleWeightInfo);
+  $("hero").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleWeightInfo(); } });
   bindCalendarSwipe();
   $("calPrev").addEventListener("click", () => moveMonth(-1));
   $("calNext").addEventListener("click", () => moveMonth(1));
