@@ -805,12 +805,23 @@ function renderGoalWhyNoDate(goal, last) {
 /** A number with a typographic minus or a plus. */
 const signedMinus = (x, d) => `${x < 0 ? "−" : "+"}${nf(Math.abs(x), d)}`;
 
-/** Energy tile: the deficit or surplus per day that the pace stands for. */
+/**
+ * Energy: the deficit or surplus per day, from how much the trend changed over the last 4 weeks
+ * (or over all your weigh-ins when you have less): change × 7 700 kcal per kg ÷ days.
+ */
+const ENERGY_DAYS = 28;
+function energyBasis(pts, last) {
+  const t0 = last.time - ENERGY_DAYS * DAY, full = pts[0].time <= t0;
+  const from = full ? trendBetween(pts, t0) : pts[0].trend;
+  const days = full ? ENERGY_DAYS : Math.max(1, (last.time - pts[0].time) / DAY);
+  const change = last.trend - from;
+  return { from, days, change, kcal: Math.round(change * KCAL_PER_KG / days / 10) * 10, period: full ? "the last 4 weeks" : `the last ${Math.round(days)} days` };
+}
 function renderEnergy(pts, last) {
-  if (pts.length < 3) { $("hKcal").textContent = "–"; $("hKcalS").textContent = "A few more weigh-ins"; return; }
-  const kcal = Math.round(last.slopePerWeek * KCAL_PER_KG / 7 / 10) * 10;
-  $("hKcal").innerHTML = `${Math.abs(kcal) < 50 ? "±0" : `${kcal < 0 ? "−" : "+"}${Math.abs(kcal)}`}<small class="u"> kcal</small>`;
-  $("hKcalS").textContent = Math.abs(kcal) < 50 ? "about what you burn" : `a day ${kcal < 0 ? "below" : "above"} what you burn`;
+  if (pts.length < 3 || last.time - pts[0].time < 5 * DAY) { $("hKcal").textContent = "–"; $("hKcalS").textContent = "A few more weigh-ins"; return; }
+  const e = energyBasis(pts, last), kcal = e.kcal;
+  $("hKcal").innerHTML = `${Math.abs(kcal) < 50 ? "±0" : `${kcal < 0 ? "−" : "+"}${Math.abs(kcal)}`}<small class="u"> kcal/day</small>`;
+  $("hKcalS").textContent = `${Math.abs(kcal) < 50 ? "about what you burn" : `${kcal < 0 ? "below" : "above"} what you burn`}, over ${e.period}`;
 }
 
 /**
@@ -818,18 +829,16 @@ function renderEnergy(pts, last) {
  * kilo of body weight, and the range that follows from how certain the pace is.
  */
 function renderKcalInfo(pts, last) {
-  if (pts.length < 3) { $("kcalInfo").textContent = "After a few weigh-ins this shows how much you eat below or above what you burn, worked out from how your weight changes."; return; }
-  const pace = last.slopePerWeek, per = (kg) => Math.round(kg * KCAL_PER_KG / 7 / 10) * 10;
-  const kcal = per(pace), lo = per(pace - 2 * last.slopeSdPerWeek), hi = per(pace + 2 * last.slopeSdPerWeek);
-  const sign = (k) => (k < 0 ? `−${Math.abs(k)}` : k > 0 ? `+${k}` : "0");
-  const flat = Math.abs(kcal) < 50;
-  const what = flat ? "So you eat about as much as you burn."
-    : `So you eat about <b>${Math.abs(kcal)} kcal a day ${kcal < 0 ? "less" : "more"}</b> than you burn${kcal < 0 ? ": a deficit" : ": a surplus"}.`;
+  if (pts.length < 3 || last.time - pts[0].time < 5 * DAY) { $("kcalInfo").textContent = "After a few days of weigh-ins this shows how much you eat below or above what you burn, worked out from how your weight changes."; return; }
+  const e = energyBasis(pts, last), kcal = e.kcal, kg = Math.abs(e.change), d = Math.round(e.days);
+  const moved = kg < 0.05 ? `stayed about level (${nf(e.from)} → ${nf(last.trend)} kg)` : `${e.change < 0 ? "dropped" : "rose"} <b>${nf(kg, 2)} kg</b> (${nf(e.from)} → ${nf(last.trend)} kg)`;
+  const what = Math.abs(kcal) < 50 ? "So you eat about as much as you burn."
+    : `So on average you ate about <b>${Math.abs(kcal)} kcal a day ${kcal < 0 ? "less" : "more"}</b> than you burned${kcal < 0 ? ": a deficit" : ": a surplus"}.`;
   $("kcalInfo").innerHTML =
-    `This is worked out from your weight, not from food or activity. Your trend ${Math.abs(pace) < 0.005 ? "stays level" : `${pace < 0 ? "drops" : "rises"} <b>${nf(Math.abs(pace), 2)} kg a week</b>`}, `
-    + `and a kilo of body weight holds about <b>${KCAL_PER_KG.toLocaleString()} kcal</b>: ${nf(Math.abs(pace), 2)} × ${KCAL_PER_KG.toLocaleString()} ÷ 7 days ≈ ${Math.abs(kcal)} kcal a day. ${what}`
-    + `<span>It is an estimate. Most likely it is between <b>${sign(lo)}</b> and <b>${sign(hi)} kcal</b>; that range narrows as you weigh in more. `
-    + `Water and glycogen also move the scale, mostly in the first weeks of a diet, and count here as if they were calories.</span>`;
+    `This is worked out from your weight, not from food or activity. Over ${e.period} your trend ${moved}. `
+    + `A kilo of body weight holds about <b>${KCAL_PER_KG.toLocaleString()} kcal</b>: ${nf(kg, 2)} × ${KCAL_PER_KG.toLocaleString()} ÷ ${d} days ≈ ${Math.abs(kcal)} kcal a day. ${what}`
+    + `<span>It is an estimate: water and glycogen also move the scale, mostly in the first weeks of a diet, and count here as if they were calories. `
+    + `The Pace tile is your pace right now, so it can differ from this 4-week average.</span>`;
 }
 function toggleKcalInfo() {
   const open = $("kcalInfo").hidden;
