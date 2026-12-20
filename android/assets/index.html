@@ -1249,14 +1249,14 @@ function planDaysToGoal(last, pace) {
 
 /*
  * Recommended ranges, as % of body weight per week, so they fit every weight.
- * Cutting: 0.5–1% a week is the usual advice to keep muscle (slower when lean); above 1% is
- * aggressive, above 1.5% too fast. Bulking: about 0.25% a week for a lean bulk; 0.25–0.5% only
+ * Cutting: up to 0.5% a week is the calm range (about −450 kcal a day at 80 kg); the usual advice
+ * tops out at 1% to keep muscle, so 0.5–1% is aggressive and faster is too fast. Bulking: about 0.25% a week for a lean bulk; 0.25–0.5% only
  * suits beginners (Iraki et al., 2019); faster adds mostly fat.
  */
 const PACE_ZONES = [
-  { to: -1.5, cls: "bad", title: "Too fast.", text: "Much of it would be muscle, and it is hard to keep up. Not recommended." },
-  { to: -1.0, cls: "warn", title: "Aggressive.", text: "More muscle loss and hunger. Keep it short, with plenty of protein and strength training." },
-  { to: -0.25, cls: "ok", title: "Recommended for cutting.", text: "Fast enough to see progress, slow enough to keep your muscle." },
+  { to: -1.0, cls: "bad", title: "Too fast.", text: "Much of it would be muscle, and it is hard to keep up. Not recommended." },
+  { to: -0.5, cls: "warn", title: "Aggressive.", text: "More hunger and a risk of losing muscle. Keep it short, with plenty of protein and strength training." },
+  { to: -0.25, cls: "ok", title: "Recommended for cutting.", text: "Fast enough to see progress, slow enough to keep your muscle and keep it up." },
   { to: -0.05, cls: "slow", title: "Slow cut.", text: "Easy to keep up, but progress is hard to see." },
   { to: 0.05, cls: "slow", title: "Maintenance.", text: "Your weight stays about the same." },
   { to: 0.25, cls: "ok", title: "Lean bulk.", text: "Enough to build muscle with little fat." },
