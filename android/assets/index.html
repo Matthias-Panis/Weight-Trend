@@ -112,6 +112,7 @@ input[type=range]{min-height:32px;padding:0;border:0;background:none;accent-colo
     <button data-d="30" type="button">30 d</button><button data-d="90" type="button" class="on">90 d</button><button data-d="365" type="button">1 year</button><button data-d="0" type="button">All</button>
   </div>
   <svg id="chart" role="img" aria-label="Chart of your weight and trend"></svg>
+  <p class="note" id="legend">Band: where your real weight is, 95% sure. Fainter line: fewer weigh-ins, less certain. Dotted: no weigh-ins for more than 4 days.</p>
   <p class="note" id="zoomHint">Pinch to zoom, drag sideways to scroll, double-tap to go back.</p>
   <p class="note" id="params"></p>
 </section>
@@ -336,7 +337,7 @@ function drawChart(res) {
   const { pts, t0, t1 } = chartWindow(all);
   const { lo, hi } = weightRange(pts);
   const g = chartGeometry(W, H, t0, t1, lo, hi);
-  const data = band(pts, g) + dots(pts, g) + compareLine(t0, t1, g) + trendLine(pts, g) + lastDot(pts, g);
+  const data = band(pts, g) + dots(pts, g) + compareLine(t0, t1, g) + trendLine(pts, g, typicalSd(all)) + lastDot(pts, g);
   svg.innerHTML = yGrid(g) + xLabels(g) + goalLine(g) + plotClip(g) + `<g clip-path="url(#plot)">${data}</g>`;
 }
 
@@ -440,9 +441,44 @@ function compareLine(t0, t1, g) {
   return `<polyline points="${pts.map((p) => `${g.x(p.time)},${g.y(p.trend)}`).join(" ")}" fill="none" stroke="var(--mute)" stroke-width="2" stroke-dasharray="5 4" stroke-linejoin="round"/>`;
 }
 
-function trendLine(pts, g) {
+const GAP_DAYS = 4;
+const LEVEL_OPACITY = [0.3, 0.5, 0.75, 1];
+
+/**
+ * How sure the trend is at a point, compared with how sure it usually is for your data:
+ * 3 (as usual) down to 0 (the uncertainty is almost twice the usual or more).
+ */
+function confidenceLevel(sd, typical) {
+  const ratio = sd / typical;
+  return ratio < 1.2 ? 3 : ratio < 1.45 ? 2 : ratio < 1.8 ? 1 : 0;
+}
+
+/** The usual uncertainty of the trend: the median sd over all points. */
+function typicalSd(points) {
+  const sds = points.map((p) => p.trendSd).filter(Number.isFinite).sort((a, b) => a - b);
+  return sds.length ? Math.max(sds[Math.floor(sds.length / 2)], 1e-6) : 1;
+}
+
+/** The line in pieces that look the same: same confidence level, and across a gap or not. */
+function trendPieces(pts, typical) {
+  const pieces = [];
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i];
+    const level = confidenceLevel(Math.max(a.trendSd, b.trendSd), typical);
+    const gap = (b.time - a.time) / DAY > GAP_DAYS;
+    const last = pieces[pieces.length - 1];
+    if (last && last.level === level && last.gap === gap) last.pts.push(b);
+    else pieces.push({ level, gap, pts: [a, b] });
+  }
+  return pieces;
+}
+
+/** The trend: fainter where it is less certain, dotted across days without weigh-ins. */
+function trendLine(pts, g, typical) {
   if (pts.length <= 1) return "";
-  return `<polyline points="${pts.map((p) => `${g.x(p.time)},${g.y(p.trend)}`).join(" ")}" fill="none" stroke="var(--tealtx)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`;
+  return trendPieces(pts, typical).map((piece) => `<polyline class="trend" points="${piece.pts.map((p) => `${g.x(p.time)},${g.y(p.trend)}`).join(" ")}" fill="none"`
+    + ` stroke="var(--tealtx)" stroke-width="3" stroke-opacity="${LEVEL_OPACITY[piece.level]}" stroke-linejoin="round"`
+    + (piece.gap ? ` stroke-linecap="round" stroke-dasharray="1 7"` : ` stroke-linecap="butt"`) + `/>`).join("");
 }
 
 function lastDot(pts, g) {
@@ -675,9 +711,9 @@ function debugTrend() {
 
 function debugChart() {
   const svg = $("chart");
-  const line = svg.querySelector("polyline");
-  const n = line ? line.getAttribute("points").split(" ").length : 0;
-  return `Chart: ${svg.clientWidth}×${svg.clientHeight} px · range ${settings.range || "all"} · zoom ${view ? `${dateText(view.t0)} – ${dateText(view.t1)}` : "off"} · trend line points ${n}`;
+  const pieces = [...svg.querySelectorAll("polyline.trend")];
+  const n = pieces.reduce((sum, l) => sum + l.getAttribute("points").split(" ").length, 0) - Math.max(0, pieces.length - 1);
+  return `Chart: ${svg.clientWidth}×${svg.clientHeight} px · range ${settings.range || "all"} · zoom ${view ? `${dateText(view.t0)} – ${dateText(view.t1)}` : "off"} · trend line points ${n} in ${pieces.length} pieces`;
 }
 
 function debugText() {
