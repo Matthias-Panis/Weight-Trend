@@ -184,6 +184,13 @@ details summary{font-weight:700;font-size:16px;min-height:32px;cursor:pointer}
 .sl label{display:flex;justify-content:space-between;gap:8px;margin-bottom:0}
 .sl label b{color:var(--ink)}
 .sl .note{margin:0}
+.sl .ends{display:flex;justify-content:space-between;margin:-4px 0 6px;font-size:12.5px;color:var(--mute)}
+details.adv{border-top:1px solid var(--line);padding-top:4px}
+details.adv summary{display:flex;align-items:center;justify-content:space-between;min-height:44px;cursor:pointer;list-style:none;font-weight:600;color:var(--ink)}
+details.adv summary::-webkit-details-marker{display:none}
+details.adv summary::after{content:"";width:9px;height:9px;margin-right:6px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg) translate(-2px,-2px);transition:transform .15s}
+details.adv[open] summary::after{transform:rotate(-135deg) translate(-2px,-2px)}
+details.adv > * + *{margin-top:12px}
 #sliders{display:grid;gap:20px}
 
 /* Health Connect */
@@ -383,8 +390,14 @@ details summary{font-weight:700;font-size:16px;min-height:32px;cursor:pointer}
     </div>
   </section>
   <section class="set">
-    <label class="chk" id="autoRow"><input id="auto" type="checkbox" checked><span>Estimate the settings below from my data (from 30 weigh-ins)</span></label>
-    <div id="sliders"></div>
+    <div class="sl" id="smoothRow"><label for="sl-smooth">Smoothing <b id="v-smooth"></b></label><input type="range" id="sl-smooth" min="-2" max="2" step="0.25">
+      <div class="ends"><span>Calm</span><span>Responsive</span></div>
+      <p class="note">Calm: smooths out more, so one heavy day hardly moves it, but a real change takes longer to show. Responsive: follows new weigh-ins sooner.</p></div>
+    <details class="adv" id="adv">
+      <summary>Advanced</summary>
+      <label class="chk" id="autoRow"><input id="auto" type="checkbox" checked><span>Estimate the settings below from my data (from 30 weigh-ins)</span></label>
+      <div id="sliders"></div>
+    </details>
     <div class="row"><button class="sec" id="reset" type="button">Back to defaults</button></div>
   </section>
 </div>
@@ -520,7 +533,23 @@ const manualParams = () => ({ ...DEFAULT_PARAMS, ...settings.manual });
 function params() { return paramsFor(settings.method); }
 const paramsFor = (method) => (method === "kalman" ? kalmanParams() : manualParams());
 
+/**
+ * The Calm ↔ Responsive slider: scales how fast the trend's level and pace may move, on top of the
+ * estimated or advanced settings. Each step of 1 is a factor 3; the scale's noise stays as it is.
+ */
+const SMOOTH_FACTOR = 3;
+const smoothing = () => settings.smooth || 0;
 function kalmanParams() {
+  const base = kalmanBase(), k = SMOOTH_FACTOR ** smoothing();
+  return { ...base, levelSd: base.levelSd * k, slopeSd: base.slopeSd * k };
+}
+function smoothLabel(v) {
+  return v <= -1.25 ? "Very calm" : v < -0.25 ? "Calm" : v <= 0.25 ? "Balanced" : v < 1.25 ? "Responsive" : "Very responsive";
+}
+function onSmooth() { settings.smooth = +$("sl-smooth").value; commit(); }
+
+/** Kalman settings before the Calm ↔ Responsive slider: estimated from your data, or set under Advanced. */
+function kalmanBase() {
   const manual = manualParams();
   if (!autoEstimate()) return manual;
   if (!settings.est || settings.estN !== items.length || settings.estV !== EST_VERSION) {
@@ -1216,6 +1245,8 @@ function buildSliders() {
 
 /** Show the settings in use (the estimate, when on) on the sliders. */
 function renderTrendSettings(p) {
+  if (settings.method === "kalman") p = kalmanBase(); // the advanced sliders show the settings before Calm ↔ Responsive
+  $("sl-smooth").value = smoothing(); $("v-smooth").textContent = smoothLabel(smoothing()); paintRange($("sl-smooth"));
   for (const d of SLIDERS) {
     $(`sl-${d.key}`).value = sliderPos(d, p[d.key]);
     $(`v-${d.key}`).textContent = d.fmt(p[d.key]);
@@ -1236,6 +1267,7 @@ function renderMethodControls() {
   $("v-days").textContent = `${methodDays(info.id)} days`;
   $("modeRow").hidden = !info.usesMode;
   $("autoRow").hidden = !kalman;
+  $("smoothRow").hidden = !kalman;
   for (const row of document.querySelectorAll("#sliders [data-kalman]")) row.hidden = !kalman;
   $("compare").innerHTML = `<option value="">Nothing</option>` + METHODS.filter((m) => m.id !== info.id)
     .map((m) => `<option value="${m.id}">${m.name}</option>`).join("");
@@ -1250,7 +1282,7 @@ function setCompare() { settings.compare = $("compare").value; commit(); }
 function onSlider(e) {
   const d = SLIDERS.find((x) => x.key === e.target.dataset.key); if (!d) return;
   if (d.key !== "outlierThreshold" && usesEstimate()) {
-    const p = params();
+    const p = kalmanBase();
     settings.manual = { ...settings.manual, measurementSd: p.measurementSd, levelSd: p.levelSd, slopeSd: p.slopeSd };
     settings.auto = false;
   }
@@ -1260,7 +1292,7 @@ function onSlider(e) {
 
 function resetTrendSettings() {
   settings.manual = {}; settings.auto = true; settings.mode = "smooth";
-  settings.method = "kalman"; settings.days = {}; settings.compare = ""; settings.band = "noise"; commit();
+  settings.method = "kalman"; settings.days = {}; settings.compare = ""; settings.band = "noise"; settings.smooth = 0; commit();
   toast("Trend settings back to the defaults.");
 }
 
@@ -2045,6 +2077,7 @@ function bindEvents() {
   $("bandSel").addEventListener("change", () => { settings.band = $("bandSel").value; commit(); });
   $("method").addEventListener("change", setMethod);
   $("sl-days").addEventListener("input", setDays);
+  $("sl-smooth").addEventListener("input", onSmooth);
   $("compare").addEventListener("change", setCompare);
   $("sliders").addEventListener("input", onSlider);
   $("reset").addEventListener("click", resetTrendSettings);
