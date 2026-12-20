@@ -77,8 +77,17 @@ button:active{opacity:.7}
 
 /* Charts */
 #chart{width:100%;height:240px;display:block;touch-action:pan-y;user-select:none;-webkit-user-select:none}
-#chart text,#predChart text{fill:var(--mute);font:11.5px Roboto,system-ui,sans-serif}
-#predChart{width:100%;height:220px;display:block}
+#chart text,#predChart text,#whatIfChart text{fill:var(--mute);font:11.5px Roboto,system-ui,sans-serif}
+#predChart,#whatIfChart{width:100%;height:220px;display:block}
+#whatIfResult{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0 10px}
+#whatIfResult div{padding:12px;border-radius:16px;background:var(--field)}
+#whatIfResult small{display:block;font-size:12.5px;color:var(--mute);margin-bottom:4px}
+#whatIfResult b{display:block;font-size:17px;color:var(--ink)}
+#whatIfResult span{display:block;font-size:12.5px;color:var(--mute);margin-top:2px}
+#whatIfResult .one{grid-column:1/-1}
+.wiKey{display:flex;gap:16px;margin:6px 0 0;font-size:12.5px;color:var(--mute)}
+.wiKey i{display:inline-block;width:20px;height:0;margin-right:6px;vertical-align:middle;border-top:2.5px dashed var(--tealtx)}
+.wiKey i.k2{height:10px;border:0;border-radius:3px;background:var(--teal);opacity:.25}
 
 /* Legend */
 /* Legend: small chips; tap one for its explanation */
@@ -91,10 +100,6 @@ button:active{opacity:.7}
 .legendTip b{color:var(--ink);font-weight:600}
 
 /* Predictions */
-.kcalRow{display:flex;align-items:center;gap:10px}
-.kcalRow input{flex:1;font-size:20px;font-weight:700;text-align:center}
-.kcalRow span{color:var(--mute);font-size:14px;white-space:nowrap}
-#whatIfSign{width:50px;min-height:50px;padding:0;font-size:22px;border-radius:14px}
 .big2{font-size:30px;font-weight:700;line-height:1.15;letter-spacing:-.6px;color:var(--tealtx)}
 .ptable{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 .ptable td{padding:10px 0;border-top:1px solid var(--line)}
@@ -316,10 +321,14 @@ details summary{font-weight:700;font-size:16px;min-height:32px;cursor:pointer}
     </section>
     <section class="set">
       <h2>What if</h2>
-      <div class="sl"><label for="whatIf">Pace <b id="whatIfV"></b></label><input type="range" id="whatIf" min="-1.5" max="1" step="0.05"></div>
-      <div><label for="whatIfKcal">Or type kcal per day (− eat less, + eat more)</label>
-        <div class="kcalRow"><button class="sec" id="whatIfSign" type="button" aria-label="Switch between eat less and eat more">−</button><input id="whatIfKcal" type="text" inputmode="numeric" autocomplete="off" placeholder="500"><span>kcal/day</span></div></div>
-      <p id="whatIfText"></p>
+      <p class="note">Pace and kcal are the same plan: move one and the other follows.</p>
+      <div class="sl"><label for="whatIf">Pace <b id="whatIfV"></b></label><input type="range" id="whatIf" min="-1.5" max="1" step="0.01"></div>
+      <div class="sl"><label for="whatIfKcal">Per day <b id="whatIfKcalV"></b></label><input type="range" id="whatIfKcal" min="-1650" max="1100" step="10"></div>
+      <div class="sl"><label for="whatIfStick">Sticking to it <b id="whatIfStickV"></b></label><input type="range" id="whatIfStick" min="50" max="100" step="5"></div>
+      <div id="whatIfResult"></div>
+      <svg id="whatIfChart" role="img" aria-label="Your weight if you follow this plan"></svg>
+      <div class="wiKey"><span><i class="k1"></i>On plan</span><span><i class="k2"></i>Sticking to it <b id="whatIfStickK"></b></span></div>
+      <p class="note" id="whatIfText"></p>
     </section>
   </div>
 </div>
@@ -1109,7 +1118,8 @@ function resetTrendSettings() {
 
 // ---------- Predictions ----------
 const PRED_WEEKS = [1, 2, 4, 8, 12];
-let whatIfPace = null; // kg/week chosen on the "what if" slider; null = the current pace
+let whatIfPace = null; // kg/week chosen on the "what if" sliders; null = the current pace
+let whatIfStick = 80; // % of the plan you really do: the planned deficit or surplus, times this
 
 /** Forecast at a future time with the chosen method (the Kalman filter has its own forecast). */
 function forecastAt(at) {
@@ -1186,40 +1196,77 @@ function paceRows(last) {
   return rows.map((r) => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join("");
 }
 
+const WHATIF_MAX_DAYS = 730;
+
+/** Days until the goal on a straight line at a pace, or null when it is never reached (within 2 years). */
+function daysToGoal(last, pace) {
+  const d = daysAtPace(last, settings.goal, pace);
+  return d === null || d > WHATIF_MAX_DAYS ? null : d;
+}
+
 function renderWhatIf(last) {
-  $("whatIf").value = whatIfPace; paintRange($("whatIf"));
-  const k = Math.round(kcalPerDay(whatIfPace) / 10) * 10;
-  $("whatIfSign").textContent = k > 0 ? "+" : "−";
-  if (document.activeElement !== $("whatIfKcal")) $("whatIfKcal").value = Math.abs(k).toLocaleString();
-  $("whatIfV").textContent = `${signed(whatIfPace)} kg/week · ${kcalSigned(whatIfPace)}/day`;
-  const in12 = last.trend + whatIfPace * 12;
-  let txt = `In 12 weeks you would weigh ${nf(in12)} kg.`;
+  const pace = whatIfPace, real = pace * whatIfStick / 100;
+  $("whatIf").value = pace; paintRange($("whatIf"));
+  $("whatIfKcal").value = Math.round(kcalPerDay(pace) / 10) * 10; paintRange($("whatIfKcal"));
+  $("whatIfStick").value = whatIfStick; paintRange($("whatIfStick"));
+  $("whatIfV").textContent = `${signed(pace)} kg/week`;
+  $("whatIfKcalV").textContent = `${kcalSigned(pace)}`;
+  $("whatIfStickV").textContent = `${whatIfStick}%`;
+  $("whatIfStickK").textContent = `${whatIfStick}%`;
+  const card = (title, main, sub, one) => `<div${one ? ' class="one"' : ""}><small>${title}</small><b>${main}</b>${sub ? `<span>${sub}</span>` : ""}</div>`;
   if (settings.goal) {
-    const days = daysAtPace(last, settings.goal, whatIfPace);
-    txt += days === null ? ` You would not reach ${nf(settings.goal)} kg at this pace.`
-      : ` You would reach ${nf(settings.goal)} kg on ${dateLong(last.time + days * DAY)} (in ${Math.round(days / 7)} weeks).`;
+    const dPlan = daysToGoal(last, pace), dReal = daysToGoal(last, real);
+    const when = (d) => d === null ? "Not reached" : dateLong(last.time + d * DAY);
+    const weeks = (d) => d === null ? "" : `in ${Math.round(d / 7)} weeks`;
+    $("whatIfResult").innerHTML = whatIfStick === 100
+      ? card(`${nf(settings.goal)} kg on`, when(dPlan), weeks(dPlan), true)
+      : card(`${nf(settings.goal)} kg, on plan`, when(dPlan), weeks(dPlan)) + card(`Sticking to it ${whatIfStick}%`, when(dReal), weeks(dReal));
+  } else {
+    $("whatIfResult").innerHTML = card("In 12 weeks, on plan", `${nf(last.trend + pace * 12)} kg`, "")
+      + card(`Sticking to it ${whatIfStick}%`, `${nf(last.trend + real * 12)} kg`, "");
   }
-  $("whatIfText").textContent = txt;
+  $("whatIfText").textContent = `Sticking to it ${whatIfStick}%: only ${whatIfStick}% of the planned ${pace < 0 ? "deficit" : "surplus"} really happens, so you go ${signed(real)} kg a week (${kcalSigned(real)} a day). The band shows everything between that and following the plan exactly.${settings.goal ? "" : " Set a goal weight in Trend settings to see the date you reach it."}`;
+  drawWhatIfChart(last, pace, real);
+}
+
+/** The plan as a chart: the trend so far, then the plan (dashed) and a band down to how well you stick to it. */
+function drawWhatIfChart(last, pace, real) {
+  const svg = $("whatIfChart"), W = svg.clientWidth, H = svg.clientHeight;
+  if (!W) return;
+  const goal = settings.goal;
+  let days = 84;
+  if (goal) { const d = daysToGoal(last, real) ?? daysToGoal(last, pace); if (d !== null) days = Math.max(days, Math.ceil(d * 1.12) + 7); }
+  days = Math.min(days, WHATIF_MAX_DAYS);
+  const t0 = last.time - Math.max(28, days * 0.3) * DAY, t1 = last.time + days * DAY;
+  const past = lastRes.points.filter((p) => p.time >= t0);
+  // stop each line at the goal: nobody keeps dieting past it
+  const at = (pc, d) => { const v = last.trend + pc * d / 7; return goal && (pc < 0 ? v < goal : pc > 0 && v > goal) && Math.sign(goal - last.trend) === Math.sign(pc) ? goal : v; };
+  const steps = []; for (let d = 0; d <= days; d += Math.max(1, Math.round(days / 60))) steps.push(d);
+  if (steps[steps.length - 1] !== days) steps.push(days);
+  const plan = steps.map((d) => [last.time + d * DAY, at(pace, d)]), stick = steps.map((d) => [last.time + d * DAY, at(real, d)]);
+  let lo = Infinity, hi = -Infinity;
+  for (const p of past) { lo = Math.min(lo, p.trend); hi = Math.max(hi, p.trend); }
+  for (const [, v] of plan.concat(stick)) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  if (goal && goal > lo - 3 && goal < hi + 3) { lo = Math.min(lo, goal); hi = Math.max(hi, goal); }
+  lo = Math.floor(lo - 0.3); hi = Math.ceil(hi + 0.3); if (hi - lo < 2) { hi += 1; lo -= 1; }
+  const g = chartGeometry(W, H, t0, t1, lo, hi);
+  const pt = ([t, v]) => `${g.x(t)},${g.y(v)}`;
+  const area = plan.map(pt).concat(stick.slice().reverse().map(pt));
+  // dots where each line reaches the goal
+  const hit = (pc) => { const d = goal ? daysToGoal(last, pc) : null; return d === null || d > days ? "" : `<circle cx="${g.x(last.time + d * DAY)}" cy="${g.y(goal)}" r="5" fill="var(--card)" stroke="var(--tealtx)" stroke-width="2.5"/>`; };
+  svg.innerHTML = yGrid(g) + xLabels(g) + goalLine(g)
+    + `<line x1="${g.x(last.time)}" x2="${g.x(last.time)}" y1="${g.T}" y2="${g.H - g.B}" stroke="var(--line)" stroke-dasharray="3 3"/>`
+    + `<polygon points="${area.join(" ")}" style="fill:var(--teal)" opacity=".25"/>`
+    + `<polyline points="${past.map((p) => pt([p.time, p.trend])).join(" ")}" fill="none" stroke="var(--tealtx)" stroke-width="3" stroke-linejoin="round"/>`
+    + `<polyline points="${plan.map(pt).join(" ")}" fill="none" stroke="var(--tealtx)" stroke-width="2.5" stroke-dasharray="6 5"/>`
+    + hit(real) + hit(pace)
+    + nowDot(g.x(last.time), g.y(last.trend), confidenceLevel(last.trendSd, typicalSd(lastRes.points)));
 }
 
 function onWhatIf() { whatIfPace = +$("whatIf").value; renderWhatIf(lastRes.points[lastRes.points.length - 1]); }
+function onWhatIfKcal() { whatIfPace = +$("whatIfKcal").value * 7 / KCAL_PER_KG; renderWhatIf(lastRes.points[lastRes.points.length - 1]); }
+function onWhatIfStick() { whatIfStick = +$("whatIfStick").value; renderWhatIf(lastRes.points[lastRes.points.length - 1]); }
 
-/** A typed number of kcal per day sets the pace; the sign button says eat less or eat more. */
-function onWhatIfKcal() {
-  const typed = parseInt($("whatIfKcal").value.replace(/[^0-9]/g, ""), 10);
-  if (!Number.isFinite(typed)) return;
-  const sign = $("whatIfSign").textContent === "+" ? 1 : -1;
-  whatIfPace = Math.max(-3, Math.min(3, sign * typed * 7 / KCAL_PER_KG));
-  renderWhatIf(lastRes.points[lastRes.points.length - 1]);
-}
-
-function onWhatIfSign() {
-  $("whatIfSign").textContent = $("whatIfSign").textContent === "+" ? "−" : "+";
-  if (!$("whatIfKcal").value) $("whatIfKcal").value = "500";
-  onWhatIfKcal();
-}
-
-/** The last 8 weeks of the trend and the next 12 weeks as a widening cone. */
 function drawForecastChart(last) {
   const svg = $("predChart"), W = svg.clientWidth, H = svg.clientHeight;
   if (!W) return;
@@ -1782,8 +1829,7 @@ function bindEvents() {
   $("hcSyncNow").addEventListener("click", hcSync);
   $("whatIf").addEventListener("input", onWhatIf);
   $("whatIfKcal").addEventListener("input", onWhatIfKcal);
-  $("whatIfKcal").addEventListener("blur", () => renderWhatIf(lastRes.points[lastRes.points.length - 1]));
-  $("whatIfSign").addEventListener("click", onWhatIfSign);
+  $("whatIfStick").addEventListener("input", onWhatIfStick);
   $("dbgCopy").addEventListener("click", shareDebug);
   $("dbgEst").addEventListener("click", estimateAgain);
   $("dbgSync").addEventListener("click", hcSync);
