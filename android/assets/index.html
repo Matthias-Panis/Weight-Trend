@@ -20,6 +20,11 @@ header small{opacity:.85;font-size:14px}
 section{background:var(--card);margin:12px;border-radius:14px;padding:14px}
 h2{font-size:17px;margin:0 0 10px}
 .chips{display:flex;gap:6px;margin-bottom:6px}
+.legend{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin:10px 2px 2px;padding:0;list-style:none}
+.legend li{display:flex;align-items:flex-start;gap:8px;font-size:13px;line-height:1.3;color:var(--mute)}
+.legend li b{display:block;color:var(--ink);font-weight:600}
+.legend svg{flex:none;width:28px;height:16px;margin-top:1px}
+.legend li.wide{grid-column:1/-1}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;margin:8px 2px 4px}
 .stats span{display:block;font-size:13px;color:var(--mute)}
 .stats b{font-size:22px;font-variant-numeric:tabular-nums}
@@ -124,7 +129,7 @@ input[type=range]{min-height:32px;padding:0;border:0;background:none;accent-colo
   </div>
   <div class="stats" id="rangeStats" hidden><div><span>Average</span><b id="stAvg"></b></div><div><span>Change</span><b id="stDiff"></b></div><small id="stDates"></small></div>
   <svg id="chart" role="img" aria-label="Chart of your weight and trend"></svg>
-  <p class="note" id="legend"></p>
+  <ul class="legend" id="legend" aria-label="What the chart shows"></ul>
   <p class="note" id="zoomHint">Pinch to zoom, drag sideways to scroll, double-tap to go back.</p>
   <p class="note" id="params"></p>
 </section>
@@ -387,7 +392,20 @@ function drawChart(res) {
   const data = area + dots(pts, g) + compareLine(t0, t1, g) + trendLine(pts, g, typicalSd(all)) + lastDot(pts, g);
   svg.innerHTML = yGrid(g) + xLabels(g) + goalLine(g) + plotClip(g) + `<g clip-path="url(#plot)">${data}</g>`;
   renderRangeStats(pts, t0, t1);
-  renderLegend();
+  renderLegend(legendFacts(pts, t0, t1, g, typicalSd(all)));
+}
+
+/** What is on screen, so the legend only explains what you can see. */
+function legendFacts(pts, t0, t1, g, typical) {
+  const inside = pts.filter((p) => p.time >= t0 && p.time <= t1);
+  const pieces = trendPieces(pts, typical);
+  return {
+    outliers: inside.some((p) => p.outlier),
+    unsure: pieces.some((piece) => piece.level < 3),
+    gaps: pieces.some((piece) => piece.gap),
+    compare: !!compareRes && settings.compare ? methodInfo(settings.compare).name : "",
+    goal: !!(settings.goal && settings.goal >= g.lo && settings.goal <= g.hi),
+  };
 }
 
 /** How far weigh-ins usually are from the trend: robust sd of the distances (outliers left out). */
@@ -424,9 +442,37 @@ function renderRangeStats(pts, t0, t1) {
   $("stDates").textContent = `${day(first.time)} – ${day(last.time)}`;
 }
 
-function renderLegend() {
-  const band = settings.band === "certainty" ? "Band: where your real weight is, 95% sure." : "Band: noise range, where your weigh-ins fall around the trend.";
-  $("legend").textContent = `${band} Fainter line: fewer weigh-ins, less certain. Dotted: no weigh-ins for more than 4 days.`;
+const SWATCH = {
+  dot: `<circle cx="9" cy="8" r="2.8" fill="var(--ink)" opacity=".4"/><circle cx="19" cy="5" r="2.8" fill="var(--ink)" opacity=".4"/>`,
+  outlier: `<circle cx="14" cy="8" r="3.5" fill="none" stroke="var(--claret)" stroke-width="1.5"/>`,
+  line: `<path d="M2 11 Q14 3 26 7" fill="none" stroke="var(--tealtx)" stroke-width="3" stroke-linecap="round"/>`,
+  unsure: `<path d="M2 11 Q14 3 26 7" fill="none" stroke="var(--tealtx)" stroke-width="3" stroke-opacity=".35" stroke-linecap="round"/>`,
+  gap: `<path d="M2 9 H26" fill="none" stroke="var(--tealtx)" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 6"/>`,
+  noise: `<path d="M1 5 L6 6 L9 1 L12 6 L27 4 V12 L18 13 L15 15 L12 12 L1 12 Z" style="fill:var(--teal)" opacity=".3"/><path d="M1 9 H27" stroke="var(--tealtx)" stroke-width="2"/>`,
+  certainty: `<path d="M1 5 Q14 2 27 3 V14 Q14 15 1 12 Z" style="fill:var(--teal)" opacity=".25"/><path d="M1 9 Q14 8 27 9" fill="none" stroke="var(--tealtx)" stroke-width="2"/>`,
+  compare: `<path d="M2 9 H26" stroke="var(--mute)" stroke-width="2" stroke-dasharray="5 4"/>`,
+  goal: `<path d="M2 8 H26" stroke="var(--claret)" stroke-dasharray="4 4"/>`,
+};
+
+function legendItem(swatch, title, text, wide) {
+  return `<li${wide ? ' class="wide"' : ""}><svg viewBox="0 0 28 16" aria-hidden="true">${SWATCH[swatch]}</svg><span><b>${title}</b>${text}</span></li>`;
+}
+
+/** The legend under the chart: a small picture and a short explanation per kind of mark. */
+function renderLegend(f) {
+  const band = settings.band === "certainty"
+    ? legendItem("certainty", "Certainty band", "Your real weight is in here, 95% sure. Narrow where you weigh often.", true)
+    : legendItem("noise", "Noise range", "How far weigh-ins usually stray from the trend: water, salt, food. It stretches to each day that strays further.", true);
+  $("legend").innerHTML = [
+    legendItem("line", "Trend", "Your weight without the daily noise"),
+    legendItem("dot", "Weigh-ins", "What the scale said"),
+    f.unsure ? legendItem("unsure", "Fainter", "Few weigh-ins here, so less certain") : "",
+    f.gaps ? legendItem("gap", "Dotted", "No weigh-ins for over 4 days") : "",
+    f.outliers ? legendItem("outlier", "Outlier", "Left out of the trend") : "",
+    f.compare ? legendItem("compare", "Compare", f.compare) : "",
+    f.goal ? legendItem("goal", "Goal", `${nf(settings.goal)} kg`) : "",
+    band,
+  ].join("");
 }
 
 /** The points to draw and the time span: the zoomed view if there is one, else the chosen range. */
