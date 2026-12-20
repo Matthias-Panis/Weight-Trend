@@ -155,6 +155,11 @@ li.none{display:block;color:var(--mute);text-align:center}
 .calNav:disabled{opacity:.3}
 .calNav svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .calGrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+#cal{touch-action:pan-y} /* horizontal swipes are ours: they change the month */
+#calDays.slideL{animation:calL .22s ease-out}
+#calDays.slideR{animation:calR .22s ease-out}
+@keyframes calL{from{transform:translateX(28px);opacity:.3}}
+@keyframes calR{from{transform:translateX(-28px);opacity:.3}}
 #calHead{margin-bottom:4px}
 #calHead span{text-align:center;font-size:11.5px;font-weight:600;color:var(--mute)}
 .cd{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;aspect-ratio:1/1.05;min-height:0;padding:0;border:0;border-radius:12px;background:none;color:var(--mute);font:500 13px/1 inherit;font-family:inherit;box-shadow:none;width:auto}
@@ -1134,7 +1139,28 @@ function onCalDay(e) {
   calDay = calDay === b.dataset.day ? "" : b.dataset.day;
   renderList(lastRes);
 }
-function moveMonth(n) { calMonth = addMonths(calMonth, n); calDay = ""; renderList(lastRes); }
+function moveMonth(n) {
+  const btn = $(n > 0 ? "calNext" : "calPrev");
+  if (btn.disabled) return;
+  calMonth = addMonths(calMonth, n); calDay = ""; renderList(lastRes);
+  const days = $("calDays"); days.classList.remove("slideL", "slideR"); void days.offsetWidth;
+  days.classList.add(n > 0 ? "slideL" : "slideR");
+}
+
+/** Swipe left or right on the calendar for the next or previous month. */
+function bindCalendarSwipe() {
+  const cal = $("cal");
+  let x0 = null, y0 = 0, swiped = false;
+  cal.addEventListener("touchstart", (e) => { if (e.touches.length !== 1) { x0 = null; return; } x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; swiped = false; }, { passive: true });
+  cal.addEventListener("touchend", (e) => {
+    if (x0 === null) return;
+    const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
+    if (Math.abs(dx) < 50 || Math.abs(dx) < 1.5 * Math.abs(dy)) return;
+    swiped = true; moveMonth(dx < 0 ? 1 : -1);
+  });
+  // a swipe that ends on a day should not also pick that day
+  cal.addEventListener("click", (e) => { if (swiped) { e.stopPropagation(); e.preventDefault(); swiped = false; } }, true);
+}
 
 function listRow(m, p) {
   const d = new Date(m.t);
@@ -2125,6 +2151,7 @@ function bindEvents() {
   $("w").addEventListener("focus", () => { if (!$("w").value) $("t").value = localInputValue(Date.now()); });
   $("list").addEventListener("click", (e) => { const b = e.target.closest(".x"); if (b) deleteWeighIn(b.dataset.id); });
   $("calDays").addEventListener("click", onCalDay);
+  bindCalendarSwipe();
   $("calPrev").addEventListener("click", () => moveMonth(-1));
   $("calNext").addEventListener("click", () => moveMonth(1));
   $("listAll").addEventListener("click", () => { calDay = ""; renderList(lastRes); });
