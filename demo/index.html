@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kalman weight trend</title>
+<meta name="claude:search" content="Interactive demo of a Kalman filter that turns raw bathroom-scale readings into a weight trend, a pace in kg per week and an uncertainty band. You paste your own weigh-ins, tune the noise settings or estimate them from the data, and compare against a plain exponential moving average. A chart with dots, a trend line and a band, like a weight-tracking app or trend-weight tool.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffe3dc,#1c1512);--ink:light-dark(#1a1817,#f3e9e5);--mute:light-dark(#6b5d58,#b6a39c);--teal:light-dark(#0d7680,#4fc3c9);--claret:light-dark(#990f3d,#ff6f97);--line:light-dark(#e8c3b9,#3a2c27);--card:light-dark(#fff3ef,#261c18)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:0 auto;padding:28px 20px 60px}
+h1{font-weight:800;font-size:clamp(30px,4.6vw,50px);line-height:1.05;margin:0 0 10px;max-width:22ch}
+h2{font-weight:800;font-size:22px;margin:40px 0 10px}
+p{max-width:68ch;margin:0 0 12px}
+.lede{color:var(--mute);font-size:17px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:22px 0 14px}
+.fig{border-top:3px solid var(--ink);padding-top:8px}
+.fig b{display:block;font-size:30px;font-weight:800;line-height:1.1}
+.fig span{color:var(--mute);font-size:14px}
+.fig.acc{border-color:var(--teal)}.fig.acc b{color:var(--teal)}
+#chart{width:100%;height:clamp(300px,48vh,480px);display:block}
+#chart text{fill:var(--mute);font:13px "Libre Franklin",sans-serif}
+.key{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:14px;color:var(--mute);margin:6px 0 0}
+.key i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:6px}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px 28px;margin-top:22px;background:var(--card);padding:18px;border-radius:6px}
+label{display:block;font-weight:600;font-size:15px}
+label small{display:block;font-weight:400;color:var(--mute);font-size:13px}
+input[type=range]{width:100%;height:44px;accent-color:var(--teal)}
+.out{float:right;font-variant-numeric:tabular-nums;color:var(--teal);font-weight:800}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+button,select{font:inherit;font-size:16px;min-height:44px;padding:0 16px;border-radius:4px;border:2px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+button.pri{background:var(--teal);border-color:var(--teal);color:#fff}
+button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--claret);outline-offset:2px}
+textarea{width:100%;min-height:160px;font:14px/1.4 ui-monospace,Menlo,monospace;font-size:16px;padding:10px;border:2px solid var(--line);border-radius:4px;background:var(--card);color:var(--ink)}
+.note{font-size:13px;color:var(--mute)}
+.bars div{display:grid;grid-template-columns:11em minmax(0,1fr) 4.5em;gap:10px;align-items:center;margin:6px 0;font-size:15px}
+.bars s{display:block;height:18px;background:var(--line);text-decoration:none}
+.bars s.k{background:var(--teal)}
+.bars em{font-style:normal;font-variant-numeric:tabular-nums;text-align:right}
+#msg{color:var(--claret);font-size:14px;min-height:1.4em}
+@media(max-width:600px){main{padding:18px 14px 48px}.bars div{grid-template-columns:8.5em minmax(0,1fr) 3.5em;font-size:14px}.ctl{padding:14px;gap:10px}.row button,.row select{flex:1 1 100%}#chart{height:300px}h2{margin-top:32px}.key{font-size:13px}}
+</style>
+</head>
+<body>
+<main>
+<h1 id="head">Your trend weight, without the noise of the scale</h1>
+<p class="lede">A Kalman filter estimates your true weight and your pace at the same time, accounts for missed days and ignores outliers. The band shows how certain that estimate is.</p>
+
+<div class="figs" id="figs"></div>
+<svg id="chart" role="img" aria-label="Chart of weigh-ins and trend"></svg>
+<div class="key">
+  <span><i style="background:var(--teal)"></i>Kalman trend ± 2 sd</span>
+  <span><i style="background:var(--claret);height:2px;border-top:2px dashed var(--claret);background:none"></i>EMA α = 0.1 (for comparison)</span>
+  <span>● weigh-in &nbsp; ○ ignored as outlier</span>
+</div>
+<p class="note" id="srcnote">Sample data: 200 days, 30% missed days, a two-week holiday without a scale and a few outliers.</p>
+
+<div class="ctl">
+  <div><label for="m">Scale noise <span class="out" id="mo"></span><small>Day-to-day noise on a weigh-in (sd, kg)</small></label><input type="range" id="m" min="0.15" max="2" step="0.01" value="0.6"></div>
+  <div><label for="l">Weight flexibility <span class="out" id="lo"></span><small>How much your true weight moves independently of the pace (kg/√day)</small></label><input type="range" id="l" min="0.005" max="0.9" step="0.005" value="0.05"></div>
+  <div><label for="s">Pace flexibility <span class="out" id="so"></span><small>How fast your pace changes (kg/week per √day)</small></label><input type="range" id="s" min="0.002" max="0.4" step="0.001" value="0.028"></div>
+  <div>
+    <label for="mode">Line<small>Live: only weigh-ins up to then. Hindsight: later weigh-ins too.</small></label>
+    <div class="row"><select id="mode"><option value="filter">Live (filter)</option><option value="smooth">Hindsight (smoother)</option></select>
+    <button class="pri" id="est" type="button">Estimate from my data</button><button id="rst" type="button">Defaults</button></div>
+  </div>
+</div>
+
+<h2>How close does each method get to the true weight?</h2>
+<p>Only for the sample data do we know the true weight. Average error (RMSE) in kg, lower is better:</p>
+<div class="bars" id="bars"></div>
+
+<h2>Your own weigh-ins</h2>
+<p>Paste one weigh-in per line: date and weight, separated by a comma, semicolon or tab. An export from Google Health or a spreadsheet usually works as is.</p>
+<textarea id="csv" spellcheck="false" placeholder="2026-01-01, 85.2&#10;2026-01-02, 84.9&#10;2026-01-04; 85.1"></textarea>
+<div class="row" style="margin-top:10px"><button class="pri" id="use" type="button">Use these weigh-ins</button><button id="demo" type="button">Back to sample</button></div>
+<p id="msg" role="status"></p>
+
+<h2>What the model does</h2>
+<p>The state is <b>[weight, pace]</b>. Between two weigh-ins Δt days apart, the weight moves by pace × Δt and the uncertainty grows. The longer you have not weighed yourself, the larger that uncertainty and the more the next weigh-in counts. A weigh-in more than 4 sd from the prediction is ignored, unless that happens three times in a row: then it is a real jump.</p>
+<p>"Estimate from my data" finds the three noise settings that best explain your weigh-ins (maximum likelihood). It needs at least 30 weigh-ins.</p>
+</main>
+
+<script src="engine.js"></script>
+<script>
+{
+
+const $ = (i) => document.getElementById(i);
+const DAY = 86400000;
+const nf = (x, d = 1) => x.toLocaleString("en-GB", { minimumFractionDigits: d, maximumFractionDigits: d });
+
+// Sample data with a known truth
+function makeDemo() {
+  let seed = 7;
+  const rnd = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;
+  const g = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
+  const now = new Date(); now.setHours(7, 0, 0, 0);
+  const t0 = now.getTime() - 199 * DAY;
+  let w = 85; const data = [], truth = [];
+  for (let d = 0; d < 200; d++) {
+    w += (d < 70 ? -0.5 / 7 : d < 100 ? 0 : 0.3 / 7) + 0.03 * g();
+    if (d >= 120 && d < 134) continue;
+    if (rnd() < 0.3) continue;
+    let y = w + 0.6 * g();
+    if (rnd() < 0.025) y += 3 + 2 * rnd();
+    data.push({ time: t0 + d * DAY + rnd() * 3 * 3600000, weight: y }); truth.push(w);
+  }
+  return { data, truth };
+}
+const demo = makeDemo();
+let data = demo.data, truth = demo.truth;
+
+function parseCsv(txt) {
+  const out = [];
+  for (const raw of txt.split(/\r?\n/)) {
+    const line = raw.trim(); if (!line) continue;
+    const m = line.match(/^(\S+(?:[ T]\d{1,2}:\d{2}(?::\d{2})?)?)\s*[,;\t ]\s*"?(\d+(?:[.,]\d+)?)"?/);
+    if (!m) continue;
+    let ds = m[1].replace(/"/g, "");
+    const eu = ds.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})(.*)$/);
+    if (eu) ds = `${eu[3]}-${eu[2].padStart(2, "0")}-${eu[1].padStart(2, "0")}${eu[4]}`;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(ds)) ds += "T07:00:00"; // local time, not UTC
+    const t = Date.parse(ds.replace(" ", "T")); const w = parseFloat(m[2].replace(",", "."));
+    if (Number.isFinite(t) && w > 20 && w < 400) out.push({ time: t, weight: w });
+  }
+  return out;
+}
+
+function params() {
+  return { ...DEFAULT_PARAMS, measurementSd: +$("m").value, levelSd: +$("l").value, slopeSd: +$("s").value / 7 };
+}
+function setParams(p) {
+  $("m").value = p.measurementSd; $("l").value = p.levelSd; $("s").value = p.slopeSd * 7;
+}
+
+function ema(d) {
+  if (!d.length) return [];
+  const s = [...d].sort((a, b) => a.time - b.time);
+  let e = s[0].weight; const out = [e];
+  for (let i = 1; i < s.length; i++) { const a = 1 - Math.pow(0.9, (s[i].time - s[i - 1].time) / DAY); e += a * (s[i].weight - e); out.push(e); }
+  return out;
+}
+
+let res, emaLine;
+function update() {
+  $("mo").textContent = nf(+$("m").value, 2);
+  $("lo").textContent = nf(+$("l").value, 3);
+  $("so").textContent = nf(+$("s").value, 3);
+  const p = params();
+  res = computeTrend(data, { params: p, mode: $("mode").value });
+  emaLine = ema(data);
+  figures(p); draw(); bars(p);
+}
+
+function figures(p) {
+  const pts = res.points, last = pts[pts.length - 1];
+  if (!last) { $("figs").innerHTML = ""; return; }
+  const f = forecast(data, last.time + 28 * DAY, { params: p });
+  const sig = Math.abs(last.slopePerWeek) > 2 * last.slopeSdPerWeek;
+  const dir = !sig ? "stable" : last.slopePerWeek < 0 ? "going down" : "going up";
+  $("head").textContent = sig
+    ? `Your weight is ${dir}: ${last.slopePerWeek < 0 ? "losing" : "gaining"} ${nf(Math.abs(last.slopePerWeek), 2)} kg per week`
+    : `Your weight is stable around ${nf(last.trend)} kg`;
+  const items = [
+    ["acc", `${nf(last.trend)} kg`, `trend weight, ± ${nf(2 * last.trendSd)} kg`],
+    ["", `${last.slopePerWeek > 0 ? "+" : ""}${nf(last.slopePerWeek, 2)}`, `kg per week, ± ${nf(2 * last.slopeSdPerWeek, 2)} (${dir})`],
+    ["", `${nf(f.trend)} kg`, `in 4 weeks, ± ${nf(2 * f.trendSd)} kg`],
+    ["", `${nf(last.weight)} kg`, `last weigh-in, ${new Date(last.time).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`],
+  ];
+  $("figs").innerHTML = items.map(([c, b, s]) => `<div class="fig ${c}"><b>${b}</b><span>${s}</span></div>`).join("");
+}
+
+function draw() {
+  const svg = $("chart"), W = svg.clientWidth, H = svg.clientHeight;
+  const pts = res.points;
+  if (!pts.length || !W) { svg.innerHTML = ""; return; }
+  const L = 44, R = 12, T = 12, B = 28;
+  const t0 = pts[0].time, t1 = pts[pts.length - 1].time || t0 + DAY;
+  let lo = Infinity, hi = -Infinity;
+  for (const p of pts) { if (!p.outlier) { lo = Math.min(lo, p.weight, p.trend - 2 * p.trendSd); hi = Math.max(hi, p.weight, p.trend + 2 * p.trendSd); } }
+  lo = Math.floor(lo - 0.3); hi = Math.ceil(hi + 0.3);
+  const x = (t) => L + (t - t0) / Math.max(t1 - t0, 1) * (W - L - R);
+  const y = (v) => T + (hi - v) / (hi - lo) * (H - T - B);
+  const cy = (v) => Math.max(T, Math.min(H - B, y(v)));
+  let s = "";
+  const step = Math.max(1, Math.ceil((hi - lo) / 6));
+  for (let v = Math.ceil(lo); v <= hi; v += step)
+    s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+  const months = []; const d = new Date(t0); d.setDate(1); d.setMonth(d.getMonth() + 1);
+  for (; d.getTime() <= t1; d.setMonth(d.getMonth() + 1)) months.push(d.getTime());
+  const every = Math.ceil(months.length / Math.max(1, Math.floor((W - L) / 70)));
+  months.forEach((m, i) => { if (i % every === 0) s += `<text x="${x(m)}" y="${H - 8}" text-anchor="middle">${new Date(m).toLocaleDateString("en-GB", { month: "short" })}</text>`; });
+  const up = pts.map((p) => `${x(p.time)},${y(p.trend + 2 * p.trendSd)}`);
+  const dn = pts.map((p) => `${x(p.time)},${y(p.trend - 2 * p.trendSd)}`).reverse();
+  s += `<polygon points="${up.concat(dn).join(" ")}" fill="var(--teal)" opacity=".18"/>`;
+  s += pts.map((p) => `<circle cx="${x(p.time)}" cy="${cy(p.weight)}" r="2.6" ${p.outlier ? 'fill="none" stroke="var(--claret)" stroke-width="1.5"' : 'fill="var(--ink)" opacity=".45"'}/>`).join("");
+  s += `<polyline points="${pts.map((p, i) => `${x(p.time)},${y(emaLine[i])}`).join(" ")}" fill="none" stroke="var(--claret)" stroke-width="1.6" stroke-dasharray="5 4"/>`;
+  s += `<polyline points="${pts.map((p) => `${x(p.time)},${y(p.trend)}`).join(" ")}" fill="none" stroke="var(--teal)" stroke-width="3" stroke-linejoin="round"/>`;
+  const last = pts[pts.length - 1];
+  s += `<circle cx="${x(last.time)}" cy="${y(last.trend)}" r="5" fill="var(--teal)"/>`;
+  svg.innerHTML = s;
+}
+
+function bars(p) {
+  if (!truth) { $("bars").innerHTML = '<p class="note">Not available for your own weigh-ins: the true weight is unknown there.</p>'; return; }
+  const rm = (arr) => { let e = 0, n = 0; for (let i = 10; i < arr.length; i++) { e += (arr[i] - truth[i]) ** 2; n++; } return Math.sqrt(e / n); };
+  const filt = computeTrend(data, { params: p }).points.map((q) => q.trend);
+  const sm = computeTrend(data, { params: p, mode: "smooth" }).points.map((q) => q.trend);
+  const rows = [["Raw weigh-in", rm(data.map((q) => q.weight)), ""], ["EMA α = 0.1", rm(emaLine), ""], ["Kalman live", rm(filt), "k"], ["Kalman hindsight", rm(sm), "k"]];
+  const max = Math.max(...rows.map((r) => r[1]));
+  $("bars").innerHTML = rows.map(([n, v, c]) => `<div><span>${n}</span><s class="${c}" style="width:${v / max * 100}%"></s><em>${nf(v, 2)}</em></div>`).join("");
+}
+
+for (const id of ["m", "l", "s", "mode"]) $(id).addEventListener("input", update);
+$("est").addEventListener("click", () => {
+  if (data.length < 30) { $("msg").textContent = "That needs at least 30 weigh-ins."; return; }
+  $("est").textContent = "Working…";
+  setTimeout(() => { setParams(estimateParams(data)); $("est").textContent = "Estimate from my data"; $("msg").textContent = "Noise settings estimated from the weigh-ins."; update(); }, 20);
+});
+$("rst").addEventListener("click", () => { setParams(DEFAULT_PARAMS); update(); });
+$("use").addEventListener("click", () => {
+  const d = parseCsv($("csv").value);
+  if (d.length < 2) { $("msg").textContent = "No usable weigh-ins found. Expected: date, weight per line."; return; }
+  data = d; truth = null;
+  $("srcnote").textContent = `Your own weigh-ins: ${d.length}.`;
+  $("msg").textContent = `${d.length} weigh-ins loaded.` + (d.length >= 30 ? " Tip: estimate the noise settings." : "");
+  update(); $("head").scrollIntoView({ behavior: "smooth" });
+});
+$("demo").addEventListener("click", () => { data = demo.data; truth = demo.truth; $("srcnote").textContent = "Sample data: 200 days, 30% missed days, a two-week holiday without a scale and a few outliers."; $("msg").textContent = ""; update(); });
+const ro = new ResizeObserver(() => res && draw()); ro.observe($("chart"));
+setParams(DEFAULT_PARAMS);
+update();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>

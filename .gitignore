@@ -1,0 +1,6 @@
+android/build/
+android/assets/engine.js
+*.jks
+*.keystore
+node_modules/
+demo/engine.js
