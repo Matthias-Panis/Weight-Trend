@@ -40,22 +40,23 @@ header small{font-size:13.5px;font-weight:500;color:var(--mute);letter-spacing:.
 .tile small{display:block;font-size:12.5px;font-weight:500;color:var(--mute);letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tile b{display:block;margin:5px 0 3px;font-size:21px;font-weight:700;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}
 .tile b.tl{color:var(--tealtx)}
-.tile .trow{display:flex;justify-content:space-between;gap:6px}
-.tile .trow span:last-child{font-weight:400}
 .tile .hzone{display:flex;align-items:flex-start;gap:6px;white-space:normal;line-height:1.35;color:var(--zc,var(--mute))}
 .tile .hzone::before{content:"";flex:none;margin-top:5px;width:8px;height:8px;border-radius:50%;background:var(--zc,var(--mute))}
 .tile .hzone:empty{display:none}
 .tile b small{display:inline;font-size:13px;font-weight:500;color:var(--tealtx)}
 .tile > span{display:block;font-size:12.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#goalBar{position:relative;margin-top:30px}
-.gbar{height:8px;border-radius:4px;background:var(--soft);overflow:hidden}
-/* where you are now: a dot on the bar with your progress above it */
-.gnow{position:absolute;top:0;left:0;transform:translateX(-50%);transition:left .4s cubic-bezier(.2,.8,.2,1);pointer-events:none}
-.gnow i{position:absolute;left:50%;top:-4px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:var(--tealtx);box-shadow:0 0 0 3px var(--card)}
-.gnow b{position:absolute;bottom:18px;left:50%;transform:translateX(var(--shift,-50%));white-space:nowrap;font-size:12.5px;font-weight:700;color:var(--tealtx);font-variant-numeric:tabular-nums}
-.gbar i{display:block;height:100%;width:0;border-radius:4px;background:var(--tealtx);transition:width .4s cubic-bezier(.2,.8,.2,1)}
-.gbarL{display:flex;justify-content:space-between;margin-top:6px}
-.gbarL small{font-size:12.5px;font-weight:400}
+/* Four tiles: an icon and a label, the number, and one line on what it means */
+button.tile{display:block;width:100%;border:0;font:inherit;text-align:left;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.tile .tk{display:flex;align-items:center;gap:7px}
+.tile .tk i{flex:none;width:24px;height:24px;border-radius:8px;background:var(--soft);color:var(--tealtx);display:inline-flex;align-items:center;justify-content:center}
+.tile .tk svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.tile .tk span{overflow:hidden;text-overflow:ellipsis}
+.tile b{margin:8px 0 3px}
+.tile b small.u{color:var(--mute)}
+.tile > span.wrap{white-space:normal;line-height:1.35}
+/* progress to your goal, inside the Goal tile */
+.gb{display:block;height:6px;margin:3px 0 7px;border-radius:3px;background:var(--soft);overflow:hidden}
+.gb i{display:block;height:100%;width:0;border-radius:3px;background:var(--tealtx);transition:width .4s cubic-bezier(.2,.8,.2,1)}
 
 /* Cards */
 section{background:var(--card);margin:14px 12px;border-radius:var(--r);padding:18px;box-shadow:var(--shadow)}
@@ -312,12 +313,11 @@ body.kb #tabbar{display:none} /* the keyboard is open: give the field the room *
   <p id="hInfo" hidden></p>
   <p class="hnote" id="hNote" hidden></p>
   <div class="tiles" id="tiles" hidden>
-    <div class="tile"><small class="trow"><span>Pace</span><span id="hPlan"></span></small><b id="pace"></b><span id="hKcal"></span><span class="hzone" id="hZone"></span></div>
-    <div class="tile"><small id="fcL"></small><b id="fc"></b><span id="fcSub"></span><span id="fcSub2"></span></div>
+    <div class="tile"><small class="tk"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7l6 6 4-4 8 8M21 11v6h-6"/></svg></i><span>Pace</span></small><b id="pace"></b><span class="hzone" id="hZone"></span></div>
+    <div class="tile"><small class="tk"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3c1 4 5 6 5 11a5 5 0 0 1-10 0c0-3 2-4 2-7 2 1 3 3 3 5"/></svg></i><span>Energy</span></small><b id="hKcal"></b><span class="wrap" id="hKcalS"></span></div>
+    <div class="tile"><small class="tk"><i aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></i><span>In 30 days</span></small><b id="h30"></b><span id="h30S"></span></div>
+    <button class="tile" id="goalTile" type="button"><small class="tk"><i aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg></i><span id="fcL"></span></small><b id="fc"></b><span class="gb" id="gb" role="progressbar" aria-label="Progress to your goal" aria-valuemin="0" aria-valuemax="100" hidden><i id="gbFill"></i></span><span id="fcSub"></span></button>
   </div>
-  <div id="goalBar" hidden><div class="gbar" role="progressbar" aria-label="Progress to your goal" aria-valuemin="0" aria-valuemax="100"><i id="gbarFill"></i></div>
-    <div class="gnow" id="gNow"><i></i><b id="gNowL"></b></div>
-    <div class="gbarL"><small id="gbarStart"></small><small id="gbarPct"></small></div></div>
 </header>
 
 
@@ -616,7 +616,7 @@ function renderHeader(res, data, p) {
   const pts = res.points, last = pts[pts.length - 1];
   $("tiles").hidden = !last; $("shareBtn").hidden = !last;
   if (!last) {
-    $("big").textContent = "–"; $("goalBar").hidden = true; $("hWeek").textContent = ""; $("hInfo").hidden = true;
+    $("big").textContent = "–"; $("hWeek").textContent = ""; $("hInfo").hidden = true;
     headerNote("Your trend appears after your first weigh-in.");
     return;
   }
@@ -625,13 +625,13 @@ function renderHeader(res, data, p) {
   renderWeightInfo(last);
   headerNote("");
   renderPace(pts, last);
+  renderEnergy(pts, last);
+  const at = last.time + 30 * DAY;
+  renderIn30(settings.method === "kalman" ? forecast(data, at, { params: p }) : forecastFromResult(res, at), pts);
   const goal = settings.goal;
   const days = goal ? daysToGoal(res, goal) : null;
   if (goal) renderGoalDate(goal, days === null ? null : last.time + days * DAY, last);
-  else {
-    const at = last.time + 28 * DAY;
-    renderForecast(settings.method === "kalman" ? forecast(data, at, { params: p }) : forecastFromResult(res, at));
-  }
+  else renderNoGoal();
   renderGoalBar(pts, last, goal);
 }
 function headerNote(text) { $("hNote").textContent = text; $("hNote").hidden = !text; }
@@ -652,9 +652,8 @@ function kcalSigned(kgPerWeek) {
 function renderPace(pts, last) {
   const enough = pts.length >= 3;
   const sig = Math.abs(last.slopePerWeek) > 2 * last.slopeSdPerWeek;
-  $("pace").innerHTML = enough ? `${last.slopePerWeek < 0 ? "▼" : "▲"} ${nf(Math.abs(last.slopePerWeek), 2)}<small> kg/week</small>` : "–";
+  $("pace").innerHTML = enough ? `${signedMinus(last.slopePerWeek, 2)}<small class="u"> kg/wk</small>` : "–";
   $("pace").className = enough ? "tl" : "";
-  $("hKcal").textContent = enough ? `${kcalSigned(last.slopePerWeek)} per day` : "A few more weigh-ins";
   renderPaceMeaning(enough, last);
   if (enough && !sig) headerNote("Pace not certain yet: weigh in a few more days.");
 }
@@ -664,8 +663,7 @@ function renderPace(pts, last) {
  */
 function renderPaceMeaning(enough, last) {
   const plan = settings.plan && Number.isFinite(settings.plan.pace) ? settings.plan.pace : null;
-  $("hPlan").textContent = enough && plan !== null ? `plan ${signed(plan)}` : "";
-  if (!enough) { $("hZone").textContent = ""; return; }
+  if (!enough) { $("hZone").textContent = "A few more weigh-ins"; $("hZone").style.removeProperty("--zc"); return; }
   const pace = last.slopePerWeek, z = zoneFor(pace / last.trend * 100);
   const word = { "Recommended for cutting.": "Recommended", "Slow cut.": "Slow cut", "Maintenance.": "Maintenance", "Lean bulk.": "Lean bulk",
     "Fast bulk.": "Fast bulk", "Aggressive.": "Aggressive", "Too fast.": "Too fast" }[z.title] || z.title;
@@ -675,7 +673,7 @@ function renderPaceMeaning(enough, last) {
     const dir = Math.sign(plan) || -1, ahead = (pace - plan) * dir;
     vs = Math.abs(pace - plan) <= Math.max(0.1, Math.abs(plan) * 0.2) ? "on plan" : ahead > 0 ? "faster than plan" : "slower than plan";
   }
-  $("hZone").textContent = vs ? `${word} · ${vs}` : word;
+  $("hZone").innerHTML = vs ? `${esc(word)}<br>${esc(vs)}` : esc(word);
   $("hZone").style.setProperty("--zc", z.cls === "slow" ? "var(--tealtx)" : `var(--${z.cls})`);
 }
 /** Goal tile: the date at this pace and how far to go. */
@@ -686,16 +684,31 @@ function renderGoalDate(goal, ms, last) {
     const d = new Date(ms); $("fc").style.fontSize = "";
     $("fc").textContent = d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: d.getFullYear() !== new Date().getFullYear() ? "numeric" : undefined });
   }
-  const togo = Math.abs(goal - last.trend);
-  $("fcSub").textContent = togo < 0.05 ? "Reached" : `${nf(togo)} kg to go`;
-  $("fcSub2").textContent = ms === null ? "" : `in ${Math.max(1, Math.round((ms - last.time) / DAY / 7))} weeks`;
+  $("fc").style.fontSize = ms === null ? "16px" : "";
 }
 /** Without a goal the tile shows where you will be in 4 weeks. */
-function renderForecast(f) {
-  $("fcL").textContent = "In 4 weeks"; $("fc").style.fontSize = "";
-  $("fc").textContent = `${nf(f.trend)} kg`;
-  $("fcSub").textContent = `± ${nf(2 * f.trendSd)} kg`;
-  $("fcSub2").textContent = "at this pace";
+/** A number with a typographic minus or a plus. */
+const signedMinus = (x, d) => `${x < 0 ? "−" : "+"}${nf(Math.abs(x), d)}`;
+
+/** Energy tile: the deficit or surplus per day that the pace stands for. */
+function renderEnergy(pts, last) {
+  if (pts.length < 3) { $("hKcal").textContent = "–"; $("hKcalS").textContent = "A few more weigh-ins"; return; }
+  const kcal = Math.round(last.slopePerWeek * KCAL_PER_KG / 7 / 10) * 10;
+  $("hKcal").innerHTML = `${Math.abs(kcal) < 50 ? "±0" : `${kcal < 0 ? "−" : "+"}${Math.abs(kcal)}`}<small class="u"> kcal</small>`;
+  $("hKcalS").textContent = Math.abs(kcal) < 50 ? "about what you burn" : `a day ${kcal < 0 ? "below" : "above"} what you burn`;
+}
+
+/** In 30 days tile: where the trend lands if this pace holds. */
+function renderIn30(f, pts) {
+  if (pts.length < 3 || !f) { $("h30").textContent = "–"; $("h30S").textContent = "A few more weigh-ins"; return; }
+  $("h30").innerHTML = `${nf(f.trend)}<small class="u"> kg</small>`;
+  $("h30S").textContent = "if this pace holds";
+}
+
+/** Goal tile without a goal: an invitation to plan one. */
+function renderNoGoal() {
+  $("fcL").textContent = "Goal"; $("fc").textContent = "Set a goal"; $("fc").style.fontSize = "17px";
+  $("fcSub").textContent = "Plan it in Predictions";
 }
 /** Progress from your first trend weight to the goal; hidden without a goal or when it was never ahead of you. */
 /** The change in the trend over the last 7 days, next to the weight; muted when it is away from your goal. */
@@ -718,20 +731,18 @@ function toggleWeightInfo() {
   $("hInfo").hidden = !open; $("hero").setAttribute("aria-expanded", String(open));
 }
 
+/** The bar and line under the goal date: how far you are from where you started, and what is left. */
 function renderGoalBar(pts, last, goal) {
   const start = pts[0].trend, total = goal - start;
   const show = !!goal && Math.abs(total) >= 0.5;
-  $("goalBar").hidden = !show;
-  if (!show) return;
+  $("gb").hidden = !show;
+  if (!goal) return;
+  const togo = Math.abs(goal - last.trend), left = togo < 0.05 ? "Reached" : `${nf(togo)} kg to go`;
+  if (!show) { $("fcSub").textContent = left; return; }
   const done = Math.max(0, Math.min(1, (last.trend - start) / total));
-  $("gbarFill").style.width = `${done * 100}%`;
-  $("goalBar").querySelector(".gbar").setAttribute("aria-valuenow", String(Math.round(done * 100)));
-  $("gbarStart").textContent = `Start ${nf(start)} kg`;
-  $("gbarPct").textContent = `Goal ${nf(goal)} kg`;
-  $("gNow").style.left = `${done * 100}%`;
-  $("gNowL").textContent = `${Math.round(done * 100)}%`;
-  // keep the label inside the bar's ends
-  $("gNow").style.setProperty("--shift", done < 0.06 ? "-20%" : done > 0.94 ? "-80%" : "-50%");
+  $("gbFill").style.width = `${done * 100}%`;
+  $("gb").setAttribute("aria-valuenow", String(Math.round(done * 100)));
+  $("fcSub").textContent = `${Math.round(done * 100)}% · ${left}`;
 }
 
 function renderParamsNote(p) {
@@ -1781,7 +1792,7 @@ async function drawShareCard(o) {
     y += 58;
   }
   // goal date or forecast (both give away the weight, so only with it)
-  if (o.goal && o.weight && $("fc").textContent) { text(`${$("fcL").textContent}: ${$("fc").textContent}`, P, y, 34, c.mute); y += 54; }
+  if (o.goal && o.weight && settings.goal && $("fc").textContent) { text(`${$("fcL").textContent}: ${$("fc").textContent}`, P, y, 34, c.mute); y += 54; }
   // average and change for the period
   if (o.stats && st && (o.weight || o.chart)) {
     const parts = [o.weight ? `Average ${nf(st.avg)} kg` : "", o.weight ? `Change ${kgSigned(st.diff)}` : ""].filter(Boolean);
@@ -2191,6 +2202,7 @@ function bindEvents() {
   $("list").addEventListener("click", (e) => { const b = e.target.closest(".x"); if (b) deleteWeighIn(b.dataset.id); });
   $("calDays").addEventListener("click", onCalDay);
   $("hero").addEventListener("click", toggleWeightInfo);
+  $("goalTile").addEventListener("click", () => openPage("predict"));
   $("hero").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleWeightInfo(); } });
   bindCalendarSwipe();
   $("calPrev").addEventListener("click", () => moveMonth(-1));
