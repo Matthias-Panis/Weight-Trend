@@ -117,7 +117,15 @@ details summary{font-weight:700;font-size:16px;min-height:32px;cursor:pointer}
 .set{display:grid;gap:16px}
 .set label{display:block;font-size:13px;font-weight:500;color:var(--mute);margin-bottom:6px}
 .chk{display:flex!important;gap:12px;align-items:center;font-size:15px!important;color:var(--ink)!important;margin:0!important}
-.chk input{width:22px;min-height:22px;accent-color:var(--teal)}
+/* Switches, Material 3: a pill track with a round handle that grows and moves when on */
+.chk input[type=checkbox]{order:2;flex:none;-webkit-appearance:none;appearance:none;position:relative;width:52px;height:32px;min-height:0;margin:0 0 0 auto;padding:0;border:2px solid var(--mute);border-radius:16px;background:var(--field);cursor:pointer;transition:background .15s,border-color .15s}
+.chk input[type=checkbox]::before{content:"";position:absolute;top:50%;left:6px;width:16px;height:16px;border-radius:50%;background:var(--mute);transform:translateY(-50%);transition:left .18s cubic-bezier(.2,.8,.2,1),width .15s,height .15s,background .15s}
+.chk input[type=checkbox]:checked{background:var(--teal);border-color:var(--teal)}
+.chk input[type=checkbox]:checked::before{left:22px;width:24px;height:24px;background:#fff}
+.chk input[type=checkbox]:active::before{width:28px;height:28px;left:2px}
+.chk input[type=checkbox]:checked:active::before{left:18px}
+.chk input[type=checkbox]:focus-visible{outline:2px solid var(--tealtx);outline-offset:2px}
+.chk input[type=checkbox]:disabled{opacity:.5;cursor:default}
 .sl label{display:flex;justify-content:space-between;gap:8px;margin-bottom:0}
 .sl label b{color:var(--ink)}
 .sl .note{margin:0}
@@ -297,7 +305,7 @@ details summary{font-weight:700;font-size:16px;min-height:32px;cursor:pointer}
     </div>
   </section>
   <section class="set">
-    <label class="chk" id="autoRow"><input id="auto" type="checkbox" checked> Estimate the settings below from my data (from 30 weigh-ins)</label>
+    <label class="chk" id="autoRow"><input id="auto" type="checkbox" checked><span>Estimate the settings below from my data (from 30 weigh-ins)</span></label>
     <div id="sliders"></div>
     <div class="row"><button class="sec" id="reset" type="button">Back to defaults</button></div>
   </section>
