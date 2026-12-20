@@ -34,6 +34,11 @@ header small{font-size:13.5px;font-weight:500;color:var(--mute);letter-spacing:.
 .tile small{display:block;font-size:12.5px;font-weight:500;color:var(--mute);letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tile b{display:block;margin:5px 0 3px;font-size:21px;font-weight:700;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}
 .tile b.tl{color:var(--tealtx)}
+.tile .trow{display:flex;justify-content:space-between;gap:6px}
+.tile .trow span:last-child{font-weight:400}
+.tile .hzone{display:flex;align-items:flex-start;gap:6px;white-space:normal;line-height:1.35;color:var(--zc,var(--mute))}
+.tile .hzone::before{content:"";flex:none;margin-top:5px;width:8px;height:8px;border-radius:50%;background:var(--zc,var(--mute))}
+.tile .hzone:empty{display:none}
 .tile b small{display:inline;font-size:13px;font-weight:500;color:var(--tealtx)}
 .tile > span{display:block;font-size:12.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gbar{height:8px;margin:14px 0 0;border-radius:4px;background:var(--soft);overflow:hidden}
@@ -290,7 +295,7 @@ body.kb #tabbar{display:none} /* the keyboard is open: give the field the room *
   <div id="big">–</div>
   <p class="hnote" id="hNote" hidden></p>
   <div class="tiles" id="tiles" hidden>
-    <div class="tile"><small>Pace</small><b id="pace"></b><span id="hMonth"></span><span id="hKcal"></span></div>
+    <div class="tile"><small class="trow"><span>Pace</span><span id="hPlan"></span></small><b id="pace"></b><span id="hKcal"></span><span class="hzone" id="hZone"></span></div>
     <div class="tile"><small id="fcL"></small><b id="fc"></b><span id="fcSub"></span><span id="fcSub2"></span></div>
   </div>
   <div id="goalBar" hidden><div class="gbar" role="progressbar" aria-label="Progress to your goal" aria-valuemin="0" aria-valuemax="100"><i id="gbarFill"></i></div>
@@ -356,11 +361,6 @@ body.kb #tabbar{display:none} /* the keyboard is open: give the field the room *
       <svg id="predChart" role="img" aria-label="Forecast of your weight"></svg>
       <p class="note">Shaded: where your weight will be, 95% sure, if you keep your current pace. It widens because the pace itself can change.</p>
       <table class="ptable" id="predTable"></table>
-    </section>
-    <section>
-      <h2>Pace</h2>
-      <table class="ptable" id="predPace"></table>
-      <p class="note">Per day: how much you eat below (−) or above (+) what you burn, on average. Worked out from your pace with the rule of thumb that a kilo of body weight is about 7,700 kcal.</p>
     </section>
     <section class="set">
       <h2>Goal planner</h2>
@@ -634,9 +634,29 @@ function renderPace(pts, last) {
   const sig = Math.abs(last.slopePerWeek) > 2 * last.slopeSdPerWeek;
   $("pace").innerHTML = enough ? `${last.slopePerWeek < 0 ? "▼" : "▲"} ${nf(Math.abs(last.slopePerWeek), 2)}<small> kg/week</small>` : "–";
   $("pace").className = enough ? "tl" : "";
-  $("hMonth").textContent = enough ? `${signed(perMonth(last.slopePerWeek), 1)} kg per month` : "";
   $("hKcal").textContent = enough ? `${kcalSigned(last.slopePerWeek)} per day` : "A few more weigh-ins";
+  renderPaceMeaning(enough, last);
   if (enough && !sig) headerNote("Pace not certain yet: weigh in a few more days.");
+}
+/**
+ * What the pace means: its zone (the same ranges as the Goal planner, as a share of your weight) and,
+ * when you saved a plan, whether you are ahead of it, on it or behind.
+ */
+function renderPaceMeaning(enough, last) {
+  const plan = settings.plan && Number.isFinite(settings.plan.pace) ? settings.plan.pace : null;
+  $("hPlan").textContent = enough && plan !== null ? `plan ${signed(plan)}` : "";
+  if (!enough) { $("hZone").textContent = ""; return; }
+  const pace = last.slopePerWeek, z = zoneFor(pace / last.trend * 100);
+  const word = { "Recommended for cutting.": "Recommended", "Slow cut.": "Slow cut", "Maintenance.": "Maintenance", "Lean bulk.": "Lean bulk",
+    "Fast bulk.": "Fast bulk", "Aggressive.": "Aggressive", "Too fast.": "Too fast" }[z.title] || z.title;
+  let vs = "";
+  if (plan !== null) {
+    // compared in the plan's own direction: more loss when cutting counts as faster
+    const dir = Math.sign(plan) || -1, ahead = (pace - plan) * dir;
+    vs = Math.abs(pace - plan) <= Math.max(0.1, Math.abs(plan) * 0.2) ? "on plan" : ahead > 0 ? "faster than plan" : "slower than plan";
+  }
+  $("hZone").textContent = vs ? `${word} · ${vs}` : word;
+  $("hZone").style.setProperty("--zc", z.cls === "slow" ? "var(--tealtx)" : `var(--${z.cls})`);
 }
 /** Goal tile: the date at this pace and how far to go. */
 function renderGoalDate(goal, ms, last) {
@@ -1303,10 +1323,11 @@ function savePlan() {
   const plan = settings.plan || {};
   if (plan.pace === whatIfPace && plan.stick === whatIfStick) return;
   settings.plan = { pace: whatIfPace, stick: whatIfStick }; persist();
+  const pts = lastRes.points; renderPaceMeaning(pts.length >= 3, pts[pts.length - 1]); // the header compares with the plan
 }
 function useCurrentPace() {
   const last = lastRes.points[lastRes.points.length - 1];
-  whatIfPace = Math.round(last.slopePerWeek * 100) / 100; renderWhatIf(last);
+  whatIfPace = Math.round(last.slopePerWeek * 100) / 100; savePlan(); renderWhatIf(last);
 }
 
 /** Forecast at a future time with the chosen method (the Kalman filter has its own forecast). */
@@ -1327,7 +1348,6 @@ function renderPredictions() {
   $("predGoal").innerHTML = goalPrediction(last);
   drawForecastChart(last);
   $("predTable").innerHTML = forecastRows(last);
-  $("predPace").innerHTML = paceRows(last);
   renderWhatIf(last);
 }
 
@@ -1368,20 +1388,6 @@ function trendAt(t) {
   let found = null;
   for (const p of lastRes.points) { if (p.time <= t) found = p; else break; }
   return found;
-}
-
-function paceRows(last) {
-  const kSd = Math.round(2 * kcalPerDay(last.slopeSdPerWeek) / 10) * 10;
-  const rows = [[`Now`, `${signed(last.slopePerWeek)} kg/wk`, `± ${nf(2 * last.slopeSdPerWeek, 2)}`],
-    [`Now, per day`, kcalSigned(last.slopePerWeek), `± ${kSd.toLocaleString()}`]];
-  for (const days of [30, 90, 365]) {
-    const then = trendAt(last.time - days * DAY);
-    if (!then || last.time - then.time < days * DAY * 0.8) continue;
-    const change = last.trend - then.trend;
-    rows.push([`Last ${days === 365 ? "year" : `${days} days`}`, `${signed(change, 1)} kg`, `${signed(change / ((last.time - then.time) / DAY) * 7)}/wk`]);
-  }
-  rows.push([`Per month at current pace`, `${signed(last.slopePerWeek * 30.44 / 7, 1)} kg`, ""]);
-  return rows.map((r) => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join("");
 }
 
 const WHATIF_MAX_DAYS = 730;
@@ -1472,7 +1478,6 @@ function renderWhatIf(last) {
     : `Adherence: how well you stick to the plan. At ${whatIfStick}% only ${whatIfStick}% of the planned ${pace < 0 ? "deficit" : "surplus"} really happens: ${kcalSigned(real)} a day. `)
     + `The pace is where you start: a ${pace < 0 ? "lighter" : "heavier"} body burns ${pace < 0 ? "less" : "more"} (about ${BURN_PER_KG} kcal a day per kilo), so the same eating ${pace < 0 ? "loses" : "gains"} slower over time and levels off. The band shows everything between your adherence and following the plan exactly.${settings.goal ? "" : " Type a goal weight above to see the date you reach it."}`;
   drawWhatIfChart(last, pace, real);
-  savePlan();
 }
 
 /** The plan as a chart: the trend so far, then the plan (dashed) and a band down to how well you stick to it. */
@@ -1532,8 +1537,8 @@ function drawWhatIfChart(last, pace, real) {
     + nowDot(g.x(last.time), g.y(last.trend), confidenceLevel(last.trendSd, typicalSd(lastRes.points)));
 }
 
-function onWhatIf() { whatIfPace = +$("whatIf").value; renderWhatIf(lastRes.points[lastRes.points.length - 1]); }
-function onWhatIfKcal() { whatIfPace = +$("whatIfKcal").value * 7 / KCAL_PER_KG; renderWhatIf(lastRes.points[lastRes.points.length - 1]); }
+function onWhatIf() { whatIfPace = +$("whatIf").value; savePlan(); renderWhatIf(lastRes.points[lastRes.points.length - 1]); }
+function onWhatIfKcal() { whatIfPace = +$("whatIfKcal").value * 7 / KCAL_PER_KG; savePlan(); renderWhatIf(lastRes.points[lastRes.points.length - 1]); }
 /** A typed number: comma or dot, and a plain or typographic minus. NaN when it is not a number. */
 const typedNumber = (text) => { const t = text.trim().replace(/\u2212/g, "-").replace(",", "."); return /^[-+]?\d*\.?\d+$|^[-+]?\d+\.$/.test(t) ? parseFloat(t) : NaN; };
 function onTyped(id) {
@@ -1542,9 +1547,10 @@ function onTyped(id) {
   if (id === "whatIfN") whatIfPace = Math.max(-3, Math.min(3, v));
   else if (id === "whatIfKcalN") whatIfPace = Math.max(-3, Math.min(3, v * 7 / KCAL_PER_KG));
   else whatIfStick = Math.round(Math.max(10, Math.min(100, v)));
+  savePlan();
   renderWhatIf(lastRes.points[lastRes.points.length - 1]);
 }
-function onWhatIfStick() { whatIfStick = +$("whatIfStick").value; renderWhatIf(lastRes.points[lastRes.points.length - 1]); }
+function onWhatIfStick() { whatIfStick = +$("whatIfStick").value; savePlan(); renderWhatIf(lastRes.points[lastRes.points.length - 1]); }
 
 function drawForecastChart(last) {
   const svg = $("predChart"), W = svg.clientWidth, H = svg.clientHeight;
