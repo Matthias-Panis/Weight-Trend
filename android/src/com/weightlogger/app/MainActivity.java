@@ -9,6 +9,12 @@ import android.content.res.Configuration;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
+import android.content.ClipData;
+import android.net.Uri;
+import android.util.Base64;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
 import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
@@ -150,6 +156,29 @@ public class MainActivity extends Activity {
         startActivity(Intent.createChooser(i, "Export weigh-ins"));
     }
 
+    /** Write the image to the cache (replacing the previous one) for ShareProvider to serve. */
+    private File writeShareImage(String base64Png) throws IOException {
+        byte[] png = Base64.decode(base64Png, Base64.DEFAULT);
+        File dir = ShareProvider.dir(this);
+        if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("no cache dir");
+        File[] old = dir.listFiles();
+        if (old != null) for (File o : old) o.delete();
+        File f = new File(dir, "weight-trend-" + System.currentTimeMillis() + ".png");
+        FileOutputStream out = new FileOutputStream(f);
+        try { out.write(png); } finally { out.close(); }
+        return f;
+    }
+
+    private void shareImageFile(File f) {
+        Uri uri = ShareProvider.uriFor(f);
+        Intent i = new Intent(Intent.ACTION_SEND);
+        i.setType("image/png");
+        i.putExtra(Intent.EXTRA_STREAM, uri);
+        i.setClipData(ClipData.newRawUri("", uri));
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        startActivity(Intent.createChooser(i, "Share your trend"));
+    }
+
     private void requestHealthAccess() {
         requestPermissions(health.permissionsToRequest(), REQ_HEALTH);
     }
@@ -178,6 +207,18 @@ public class MainActivity extends Activity {
                 @Override
                 public void run() { shareText(text); }
             });
+        }
+
+        /** Share a PNG (base64, from the page's canvas) through the Android share sheet. */
+        @JavascriptInterface
+        public boolean shareImage(String base64Png) {
+            final File f;
+            try { f = writeShareImage(base64Png); } catch (IOException | IllegalArgumentException e) { return false; }
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() { shareImageFile(f); }
+            });
+            return true;
         }
 
         @JavascriptInterface

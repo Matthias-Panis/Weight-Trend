@@ -19,8 +19,9 @@ header small{font-size:13.5px;font-weight:500;color:var(--mute);letter-spacing:.
 .top{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:36px}
 .ttl{display:flex;align-items:center;gap:6px}
 .dot{position:absolute;top:8px;right:8px;width:9px;height:9px;border-radius:50%;background:#ff7aa0}
-#sync{display:flex;align-items:center;justify-content:center;width:40px;height:40px;padding:0;border:0;border-radius:50%;background:var(--soft);color:var(--tealtx)}
-#sync svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.hbtns{display:flex;gap:8px}
+.hbtn{display:flex;align-items:center;justify-content:center;width:40px;height:40px;padding:0;border:0;border-radius:50%;background:var(--soft);color:var(--tealtx)}
+.hbtn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 #sync.busy svg{animation:spin .9s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 #big{font-size:68px;font-weight:700;line-height:1;letter-spacing:-2.5px;margin:6px 0 0;font-variant-numeric:tabular-nums}
@@ -195,7 +196,8 @@ details summary{font-weight:700;font-size:16px;min-height:32px;cursor:pointer}
 <header>
   <div class="top">
     <div class="ttl"><small>Trend weight</small></div>
-    <button id="sync" type="button" aria-label="Sync with Health Connect" hidden><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.7-4.3M4 5v4h4M4 13a8 8 0 0 0 14.7 4.3M20 19v-4h-4"/></svg></button>
+    <div class="hbtns"><button id="shareBtn" class="hbtn" type="button" aria-label="Share as a picture" hidden><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg></button>
+    <button id="sync" class="hbtn" type="button" aria-label="Sync with Health Connect" hidden><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.7-4.3M4 5v4h4M4 13a8 8 0 0 0 14.7 4.3M20 19v-4h-4"/></svg></button></div>
   </div>
   <div id="big">–</div>
   <p class="hline"><b id="pace"></b><span id="paceL"></span> <b id="hKcal"></b><span id="hKcalL"></span></p>
@@ -439,10 +441,12 @@ function render() {
 function renderHeader(res, data, p) {
   const pts = res.points, last = pts[pts.length - 1];
   if (!last) {
+    $("shareBtn").hidden = true;
     $("big").textContent = "–"; $("pace").textContent = ""; $("paceL").textContent = "Your trend appears after your first weigh-in."; $("hSd").textContent = ""; $("hKcal").textContent = ""; $("hKcalL").textContent = ""; $("fc").textContent = ""; $("fcL").textContent = "";
     return;
   }
   $("big").innerHTML = `${nf(last.trend)}<span>kg</span>`;
+  $("shareBtn").hidden = false;
   $("hSd").textContent = `± ${nf(2 * last.trendSd)} kg`;
   renderPace(pts, last);
   const goal = settings.goal;
@@ -1126,6 +1130,113 @@ function onTab(e) {
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
+// ---------- Share as a picture ----------
+const CARD_W = 1080, CARD_H = 1350; // 4:5, fits a phone screen and chat apps
+
+/** The page's colors as they are right now (theme, light or dark), for the picture. */
+function cardColors() {
+  const cs = getComputedStyle(document.documentElement);
+  const v = (n) => cs.getPropertyValue(n).trim();
+  return { bg: v("--bg"), card: v("--card"), ink: v("--ink"), mute: v("--mute"), tealtx: v("--tealtx"), teal: v("--teal"), line: v("--line") };
+}
+
+/** The chart on screen as a standalone SVG image: CSS variables filled in, fonts set. */
+function chartImage(c) {
+  const svg = $("chart"), W = svg.clientWidth, H = svg.clientHeight;
+  const cs = getComputedStyle(document.documentElement);
+  let xml = svg.outerHTML.replace(/var\((--[a-z0-9]+)\)/gi, (m, n) => cs.getPropertyValue(n).trim() || "#888");
+  // Drawn at 4× its screen size, so the chart stays sharp on the 1080 px wide picture.
+  xml = xml.replace("<svg", `<svg xmlns="http://www.w3.org/2000/svg" width="${W * 4}" height="${H * 4}" viewBox="0 0 ${W} ${H}"`)
+    .replace(/(<svg[^>]*>)/, `$1<style>text{font:11.5px Roboto,system-ui,sans-serif;fill:${c.mute}}</style>`);
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve({ img, W, H });
+    img.onerror = reject;
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(xml);
+  });
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+
+/** The app mark: the scale with the trend curve, on the theme color. */
+function drawMark(ctx, x, y, size, c) {
+  ctx.save();
+  ctx.fillStyle = c.teal; roundRect(ctx, x, y, size, size, size * 0.3); ctx.fill();
+  const k = size / 68; ctx.translate(x - 20 * k, y - 20 * k); ctx.scale(k, k);
+  ctx.strokeStyle = "#fff"; ctx.lineCap = "round";
+  ctx.lineWidth = 5; roundRect(ctx, 25, 25, 58, 58, 16); ctx.stroke();
+  ctx.lineWidth = 5.5; ctx.stroke(new Path2D("M36 64C46 60 52 52 60 50S68 46 72 44"));
+  ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(54, 36, 3.2, 0, 7); ctx.fill();
+  ctx.restore();
+}
+
+const FONT = "Roboto, system-ui, sans-serif";
+
+/** Draw the share card: trend weight, pace, the chart as on screen, and the dates. */
+async function drawShareCard() {
+  const c = cardColors();
+  const cv = document.createElement("canvas"); cv.width = CARD_W; cv.height = CARD_H;
+  const ctx = cv.getContext("2d");
+  const P = 72;
+  ctx.fillStyle = c.bg; ctx.fillRect(0, 0, CARD_W, CARD_H);
+  drawMark(ctx, P, P, 76, c);
+  ctx.textBaseline = "alphabetic";
+  ctx.fillStyle = c.ink; ctx.font = `700 38px ${FONT}`; ctx.fillText("Weight trend", P + 100, P + 50);
+  ctx.fillStyle = c.mute; ctx.font = `500 30px ${FONT}`; ctx.textAlign = "right";
+  ctx.fillText(new Date().toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" }), CARD_W - P, P + 50);
+  ctx.textAlign = "left";
+  // trend weight
+  const last = lastRes.points[lastRes.points.length - 1];
+  ctx.fillStyle = c.mute; ctx.font = `500 34px ${FONT}`; ctx.fillText("Trend weight", P, 290);
+  ctx.fillStyle = c.ink; ctx.font = `700 210px ${FONT}`;
+  const big = nf(last.trend); ctx.fillText(big, P - 8, 480);
+  const bw = ctx.measureText(big).width;
+  ctx.fillStyle = c.mute; ctx.font = `500 56px ${FONT}`; ctx.fillText("kg", P + bw + 14, 480);
+  // pace: kg per week and kcal per day
+  let x = P; const py = 560;
+  const piece = (text, color, weight) => { ctx.fillStyle = color; ctx.font = `${weight} 40px ${FONT}`; ctx.fillText(text, x, py); x += ctx.measureText(text).width; };
+  if (lastRes.points.length >= 3) {
+    piece(`${last.slopePerWeek < 0 ? "▼" : "▲"} ${nf(Math.abs(last.slopePerWeek), 2)} kg`, c.tealtx, 700);
+    piece(" per week · ", c.mute, 400);
+    piece(kcalSigned(last.slopePerWeek), c.tealtx, 700);
+    piece(" per day", c.mute, 400);
+  }
+  ctx.fillStyle = c.mute; ctx.font = `400 34px ${FONT}`;
+  ctx.fillText(`${$("fcL").textContent} ${$("fc").textContent}`.trim(), P, 616);
+  // chart card
+  const cy = 680, ch = 560;
+  ctx.fillStyle = c.card; roundRect(ctx, P - 24, cy, CARD_W - 2 * P + 48, ch, 40); ctx.fill();
+  ctx.fillStyle = c.mute; ctx.font = `500 30px ${FONT}`; ctx.fillText($("stDates").textContent, P + 12, cy + 64);
+  ctx.textAlign = "right"; ctx.fillStyle = c.ink; ctx.font = `700 36px ${FONT}`;
+  ctx.fillText(`${$("stDiff").textContent}`, CARD_W - P - 12, cy + 64); ctx.textAlign = "left";
+  const { img, W, H } = await chartImage(c);
+  const iw = CARD_W - 2 * P, ih = iw * H / W;
+  ctx.drawImage(img, P, cy + 100, iw, Math.min(ih, ch - 120));
+  // footer
+  ctx.fillStyle = c.mute; ctx.font = `400 28px ${FONT}`; ctx.textAlign = "center";
+  ctx.fillText("Trend without the daily noise · Weight trend", CARD_W / 2, CARD_H - 46);
+  return cv;
+}
+
+/** Share button: the Android share sheet in the app; in a browser the system share or a download. */
+async function shareCard() {
+  if (!lastRes || !lastRes.points.length) return;
+  let cv;
+  try { cv = await drawShareCard(); } catch (e) { toast("Could not make the picture."); return; }
+  if (window.Android && Android.shareImage) {
+    if (!Android.shareImage(cv.toDataURL("image/png").split(",")[1])) toast("Could not share the picture.");
+    return;
+  }
+  cv.toBlob(async (blob) => {
+    const file = new File([blob], "weight-trend.png", { type: "image/png" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); } catch (e) {} return; }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "weight-trend.png"; a.click();
+  }, "image/png");
+}
+
 // ---------- New weigh-in sheet ----------
 const sheetOpen = () => $("sheet").classList.contains("on");
 
@@ -1441,6 +1552,7 @@ function bindEvents() {
   $("histBtn").addEventListener("click", hcAllowHistory);
   $("hcOpen").addEventListener("click", () => Android.hcOpenSettings && Android.hcOpenSettings());
   $("sync").addEventListener("click", hcSync);
+  $("shareBtn").addEventListener("click", shareCard);
 }
 /** Android back button: close the toast, then a page, then the menu; otherwise leave the app. */
 window.onBack = () => {

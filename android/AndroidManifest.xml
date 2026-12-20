@@ -30,5 +30,8 @@
         <category android:name="android.intent.category.HEALTH_PERMISSIONS"/>
       </intent-filter>
     </activity-alias>
+    <!-- Serves the share image to the app picked in the share sheet, only with the granted permission. -->
+    <provider android:name=".ShareProvider" android:authorities="com.weightlogger.app.share"
+        android:exported="false" android:grantUriPermissions="true"/>
   </application>
 </manifest>
