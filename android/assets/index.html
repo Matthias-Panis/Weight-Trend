@@ -425,6 +425,18 @@ details summary{font-weight:700;font-size:16px;min-height:32px;cursor:pointer}
   <div class="bar"><button class="back" type="button" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6"/></svg></button><h1>Debug</h1></div>
   <section>
     <pre id="dbg"></pre>
+    <label for="dbgFrame">Screen size preview</label>
+    <select id="dbgFrame">
+      <option value="">Off: this screen</option>
+      <option value="360x780">Small phone · 360 × 780</option>
+      <option value="384x824">Galaxy S23 Ultra · 384 × 824</option>
+      <option value="393x852">Medium phone · 393 × 852</option>
+      <option value="412x915">Pixel 8 Pro · 412 × 915</option>
+      <option value="480x1000">Large phone · 480 × 1000</option>
+      <option value="768x1024">Tablet · 768 × 1024</option>
+      <option value="custom">Custom…</option>
+    </select>
+    <p class="note">Shows the app in a frame of that size, to check the layout. Mostly useful on a computer.</p>
     <div class="row"><button class="sec" id="dbgCopy" type="button">Share debug info</button><button class="sec" id="dbgEst" type="button">Estimate again</button><button class="sec" id="dbgSync" type="button">Sync again</button></div>
   </section>
 </div>
@@ -2221,7 +2233,42 @@ function fillSettings() {
   if (lastW) $("w").placeholder = nf(lastW);
 }
 
+// ---------- Debug: show the app in a frame of a chosen screen size ----------
+const FRAME_KEY = "debugFrame";
+const inFrame = window.self !== window.top;
+
+/** Size like "384x824", or null. */
+function frameSize() {
+  const m = /^(\d{3,4})x(\d{3,4})$/.exec(localStorage.getItem(FRAME_KEY) || "");
+  return m ? { w: +m[1], h: +m[2] } : null;
+}
+
+/** Replace the page with the app in an iframe of that size, scaled down to fit, with a bar to change it. */
+function showFrame(size) {
+  document.body.innerHTML = `<div id="frameBar" style="position:fixed;top:0;left:0;right:0;z-index:5;display:flex;gap:10px;align-items:center;justify-content:center;padding:8px;background:var(--card);color:var(--ink);font:14px Roboto,system-ui,sans-serif;box-shadow:0 1px 0 var(--line)">`
+    + `<b>${size.w} × ${size.h}</b><button id="frameOff" type="button" style="width:auto;min-height:32px;padding:0 14px">Turn off</button></div>`
+    + `<div id="frameBox" style="position:fixed;top:48px;left:0;right:0;bottom:0;display:flex;align-items:flex-start;justify-content:center;overflow:hidden">`
+    + `<iframe id="frameApp" src="${location.pathname}" title="App at ${size.w} by ${size.h}" style="width:${size.w}px;height:${size.h}px;border:0;border-radius:18px;box-shadow:0 0 0 1px var(--line);transform-origin:top center;background:var(--bg)"></iframe></div>`;
+  const fit = () => { const box = $("frameBox"); const k = Math.min(1, (box.clientWidth - 16) / size.w, (box.clientHeight - 16) / size.h); $("frameApp").style.transform = `scale(${k})`; $("frameApp").style.marginTop = "8px"; };
+  fit(); addEventListener("resize", fit);
+  $("frameOff").addEventListener("click", () => { localStorage.removeItem(FRAME_KEY); location.reload(); });
+}
+
+function onFramePick() {
+  let v = $("dbgFrame").value;
+  if (v === "custom") {
+    const typed = prompt("Width × height in CSS pixels, for example 384x824", "384x824");
+    v = typed ? typed.toLowerCase().replace(/[^0-9x]/g, "") : "";
+    if (!/^\d{3,4}x\d{3,4}$/.test(v)) { $("dbgFrame").value = ""; return; }
+  }
+  if (v) localStorage.setItem(FRAME_KEY, v); else localStorage.removeItem(FRAME_KEY);
+  // the frame takes over the top window; inside a frame, change the top window instead
+  if (inFrame) window.top.location.reload(); else location.reload();
+}
+
 function start() {
+  const frame = frameSize();
+  if (frame && !inFrame) { applyThemeColors(); showFrame(frame); return; }
   buildSliders();
   enhanceRanges();
   buildShareSheet();
@@ -2232,6 +2279,8 @@ function start() {
   hcRender();
   hcSync();
   fillSettings();
+  const fs = frameSize(); $("dbgFrame").value = fs ? (["360x780","384x824","393x852","412x915","480x1000","768x1024"].includes(`${fs.w}x${fs.h}`) ? `${fs.w}x${fs.h}` : "") : "";
+  $("dbgFrame").addEventListener("change", onFramePick);
   new ResizeObserver(() => lastRes && drawChart(lastRes)).observe($("chart"));
   render();
 }
