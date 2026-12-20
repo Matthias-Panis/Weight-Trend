@@ -325,10 +325,10 @@ details summary{font-weight:700;font-size:16px;min-height:32px;cursor:pointer}
       <p class="note">Pace and kcal are the same plan: move one and the other follows.</p>
       <div class="sl"><label for="whatIf">Pace <b id="whatIfV"></b></label><input type="range" id="whatIf" min="-1.5" max="1" step="0.01"></div>
       <div class="sl"><label for="whatIfKcal">Per day <b id="whatIfKcalV"></b></label><input type="range" id="whatIfKcal" min="-1650" max="1100" step="10"></div>
-      <div class="sl"><label for="whatIfStick">Sticking to it <b id="whatIfStickV"></b></label><input type="range" id="whatIfStick" min="50" max="100" step="5"></div>
+      <div class="sl"><label for="whatIfStick">Adherence <b id="whatIfStickV"></b></label><input type="range" id="whatIfStick" min="50" max="100" step="5"></div>
       <div id="whatIfResult"></div>
       <svg id="whatIfChart" role="img" aria-label="Your weight if you follow this plan"></svg>
-      <div class="wiKey"><span><i class="k1"></i>On plan</span><span><i class="k2"></i>Sticking to it <b id="whatIfStickK"></b></span></div>
+      <div class="wiKey"><span><i class="k1"></i>On plan</span><span><i class="k2"></i>Adherence <b id="whatIfStickK"></b></span></div>
       <p class="note" id="whatIfText"></p>
     </section>
   </div>
@@ -1120,7 +1120,7 @@ function resetTrendSettings() {
 // ---------- Predictions ----------
 const PRED_WEEKS = [1, 2, 4, 8, 12];
 let whatIfPace = null; // kg/week chosen on the "what if" sliders; null = the current pace
-let whatIfStick = 80; // % of the plan you really do: the planned deficit or surplus, times this
+let whatIfStick = 80; // adherence: % of the plan you really do: the planned deficit or surplus, times this
 
 /** Forecast at a future time with the chosen method (the Kalman filter has its own forecast). */
 function forecastAt(at) {
@@ -1221,12 +1221,12 @@ function renderWhatIf(last) {
     const weeks = (d) => d === null ? "" : `in ${Math.round(d / 7)} weeks`;
     $("whatIfResult").innerHTML = whatIfStick === 100
       ? card(`${nf(settings.goal)} kg on`, when(dPlan), weeks(dPlan), true)
-      : card(`${nf(settings.goal)} kg, on plan`, when(dPlan), weeks(dPlan)) + card(`Sticking to it ${whatIfStick}%`, when(dReal), weeks(dReal));
+      : card(`${nf(settings.goal)} kg, on plan`, when(dPlan), weeks(dPlan)) + card(`At ${whatIfStick}% adherence`, when(dReal), weeks(dReal));
   } else {
     $("whatIfResult").innerHTML = card("In 12 weeks, on plan", `${nf(last.trend + pace * 12)} kg`, "")
-      + card(`Sticking to it ${whatIfStick}%`, `${nf(last.trend + real * 12)} kg`, "");
+      + card(`At ${whatIfStick}% adherence`, `${nf(last.trend + real * 12)} kg`, "");
   }
-  $("whatIfText").textContent = `Sticking to it ${whatIfStick}%: only ${whatIfStick}% of the planned ${pace < 0 ? "deficit" : "surplus"} really happens, so you go ${signed(real)} kg a week (${kcalSigned(real)} a day). The band shows everything between that and following the plan exactly.${settings.goal ? "" : " Set a goal weight in Trend settings to see the date you reach it."}`;
+  $("whatIfText").textContent = `Adherence: how well you stick to the plan. At ${whatIfStick}% only ${whatIfStick}% of the planned ${pace < 0 ? "deficit" : "surplus"} really happens, so you go ${signed(real)} kg a week (${kcalSigned(real)} a day). The band shows everything between that and following the plan exactly.${settings.goal ? "" : " Set a goal weight in Trend settings to see the date you reach it."}`;
   drawWhatIfChart(last, pace, real);
 }
 
