@@ -18,6 +18,7 @@ header{padding:14px 16px 6px}
 header small{font-size:13.5px;font-weight:500;color:var(--mute);letter-spacing:.2px}
 /* the weight in its own wide tile, like the tiles under it, with the share and sync buttons */
 /* Home: the title, then your weight and the change over the chart's period side by side, right above the chart */
+.devtag{padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn);font-size:11.5px;font-weight:700;white-space:nowrap}
 .apptitle{font-size:21px;font-weight:700;color:var(--ink);letter-spacing:-.2px}
 .hstats{display:grid;grid-template-columns:auto 1fr;gap:4px 30px;margin:14px 2px 0;align-items:start}
 .hstats small{display:block;font-size:12.5px;font-weight:500;color:var(--mute);letter-spacing:0}
@@ -318,7 +319,7 @@ body.kb #tabbar{display:none} /* the keyboard is open: give the field the room *
 <body>
 <header>
   <div class="top">
-    <div class="ttl"><span class="apptitle">Weight trend</span></div>
+    <div class="ttl"><span class="apptitle">Weight trend</span><span class="devtag" id="devTag" hidden></span></div>
     <div class="hbtns"><button id="shareBtn" class="hbtn" type="button" aria-label="Share as a picture" hidden><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg></button>
     <button id="sync" class="hbtn" type="button" aria-label="Sync with Health Connect" hidden><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.7-4.3M4 5v4h4M4 13a8 8 0 0 0 14.7 4.3M20 19v-4h-4"/></svg></button></div>
   </div>
@@ -1930,6 +1931,15 @@ addEventListener("error", (e) => logError(`${e.message} (line ${e.lineno})`));
 addEventListener("unhandledrejection", (e) => logError(`Promise: ${e.reason}`));
 let lastDuplicates = 0;
 
+/**
+ * A test build put on the phone with adb has a version like "0.14-adb.1220-1847": show
+ * "adb preview 20/12 18:47" next to the title, so you can see the phone got the new build.
+ */
+function showDevTag() {
+  const a = appInfo(), m = a && /-adb\.(\d\d)(\d\d)-(\d\d)(\d\d)$/.exec(a.version || "");
+  if (!m) return;
+  $("devTag").textContent = `adb preview ${+m[2]}/${+m[1]} ${m[3]}:${m[4]}`; $("devTag").hidden = false;
+}
 function appInfo() {
   try { return window.Android && Android.appInfo ? JSON.parse(Android.appInfo()) : null; } catch (e) { return null; }
 }
@@ -2470,6 +2480,7 @@ function onFramePick() {
 function start() {
   const frame = frameSize();
   if (frame && !inFrame) { applyThemeColors(); showFrame(frame); return; }
+  showDevTag();
   buildSliders();
   enhanceRanges();
   buildShareSheet();
