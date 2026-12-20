@@ -170,6 +170,9 @@ li small{display:block;color:var(--mute);font-size:12.5px}
 li b{font-size:17px}
 li .x{width:40px;height:40px;border:0;border-radius:50%;background:none;color:var(--mute);font-size:20px}
 li .x:active{background:var(--field)}
+li[data-edit]{cursor:pointer;-webkit-tap-highlight-color:transparent;border-radius:10px}
+li[data-edit]:active{background:var(--field)}
+#sheetDel{justify-self:center;border:0;background:none;color:var(--bad);font:inherit;font-weight:600;padding:8px 14px}
 li.out b{color:var(--claret)}
 li.none{display:block;color:var(--mute);text-align:center}
 #more{width:100%;margin-top:10px}
@@ -513,6 +516,7 @@ body.kb #tabbar{display:none} /* the keyboard is open: give the field the room *
   <input id="w" type="text" inputmode="decimal" placeholder="kg" aria-label="Weight in kg" autocomplete="off">
   <input id="t" type="datetime-local" aria-label="Time">
   <button class="pri" id="save" type="button">Save</button>
+  <button id="sheetDel" type="button" hidden>Delete weigh-in</button>
 </div>
 
 <div id="shareSheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="shareTitle" hidden>
@@ -1232,7 +1236,7 @@ function listRow(m, p) {
   const d = new Date(m.t);
   const when = d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }) + " " + d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
   const sub = p ? (p.outlier ? "outlier, not counted" : `trend ${nf(p.trend)} kg`) : "";
-  return `<li class="${p && p.outlier ? "out" : ""}"><div>${esc(when)}${sourceTag(m)}<small>${esc(sub)}</small></div><b>${nf(m.w)}</b><button class="x" data-id="${esc(m.id)}" type="button" aria-label="Delete">×</button></li>`;
+  return `<li class="${p && p.outlier ? "out" : ""}" data-edit="${esc(m.id)}" tabindex="0" aria-label="Edit the weigh-in of ${esc(when)}"><div>${esc(when)}${sourceTag(m)}<small>${esc(sub)}</small></div><b>${nf(m.w)}</b><button class="x" data-id="${esc(m.id)}" type="button" aria-label="Delete">×</button></li>`;
 }
 
 function sourceTag(m) {
@@ -1903,7 +1907,11 @@ async function shareCard() {
 // ---------- New weigh-in sheet ----------
 const sheetOpen = () => $("sheet").classList.contains("on");
 
+let editingId = null; // the weigh-in open in the sheet for editing; null = a new one
+
 function openSheet() {
+  editingId = null;
+  $("sheetTitle").textContent = "New weigh-in"; $("save").textContent = "Save"; $("sheetDel").hidden = true;
   resetInput();
   $("sheet").hidden = false;
   $("sheetScrim").classList.add("on");
@@ -2112,10 +2120,45 @@ function bindChartGestures() {
 }
 
 // ---------- Actions ----------
+/** Open the sheet with a weigh-in filled in, to change its weight or time. */
+function openEdit(id) {
+  const m = items.find((x) => x.id === id); if (!m) return;
+  openSheet();
+  editingId = id;
+  $("sheetTitle").textContent = "Edit weigh-in"; $("save").textContent = "Save changes"; $("sheetDel").hidden = false;
+  $("w").value = nf(m.w); $("t").value = localInputValue(m.t);
+}
+
+/**
+ * Save an edited weigh-in. One of this app's own: changed in place (and in Health Connect, by
+ * replacing the record). One from another app in Health Connect, which this app can't change:
+ * the original is hidden here and the corrected one is saved as this app's own.
+ */
+function saveEdit(id, t, w) {
+  const m = items.find((x) => x.id === id); if (!m) return;
+  if (m.t === t && m.w === w) { closeSheet(); return; }
+  const before = items.map((x) => ({ ...x })), hiddenBefore = settings.hidden.slice();
+  const fresh = { id: newId(), t, w, src: "local" };
+  let where = "";
+  if (m.src !== "hc") { m.t = t; m.w = w; }
+  else {
+    items = items.filter((x) => x.id !== id);
+    if (m.origin === OWN && hcState === "granted") Android.hcDelete(m.hcId);
+    else { settings.hidden.push(m.hcId); where = ` The original stays in ${sourceName(m.origin)}.`; }
+    if (hcState === "granted") { fresh.pending = true; Android.hcInsert(fresh.id, t, w); }
+    items.push(fresh);
+  }
+  commit(); closeSheet();
+  // Undo only for changes that stayed in the app; Health Connect changes are already sent
+  const undo = m.src !== "hc" ? () => { items = before; settings.hidden = hiddenBefore; commit(); } : null;
+  toast(`Weigh-in changed to ${nf(w)} kg.${where}`, undo && "Undo", undo);
+}
+
 function saveWeighIn() {
   const w = num($("w").value);
   if (!validWeight(w)) { toast("Enter a valid weight in kg."); $("w").focus(); return; }
   const t = Date.parse($("t").value) || Date.now();
+  if (editingId) { saveEdit(editingId, t, Math.round(w * 100) / 100); return; }
   const m = { id: newId(), t, w: Math.round(w * 100) / 100, src: "local" };
   if (hcState === "granted") { m.pending = true; Android.hcInsert(m.id, t, m.w); }
   items.push(m); commit();
@@ -2223,8 +2266,13 @@ function bindEvents() {
   $("sheetClose").addEventListener("click", closeSheet);
   $("sheetScrim").addEventListener("click", () => { if (shareSheetOpen()) closeShareSheet(); else closeSheet(); });
   $("w").addEventListener("keydown", (e) => { if (e.key === "Enter") $("save").click(); });
-  $("w").addEventListener("focus", () => { if (!$("w").value) $("t").value = localInputValue(Date.now()); });
-  $("list").addEventListener("click", (e) => { const b = e.target.closest(".x"); if (b) deleteWeighIn(b.dataset.id); });
+  $("w").addEventListener("focus", () => { if (!$("w").value && !editingId) $("t").value = localInputValue(Date.now()); });
+  $("list").addEventListener("click", (e) => {
+    const b = e.target.closest(".x"); if (b) { deleteWeighIn(b.dataset.id); return; }
+    const row = e.target.closest("li[data-edit]"); if (row) openEdit(row.dataset.edit);
+  });
+  $("list").addEventListener("keydown", (e) => { const row = e.target.closest("li[data-edit]"); if (row && e.key === "Enter") openEdit(row.dataset.edit); });
+  $("sheetDel").addEventListener("click", () => { const id = editingId; closeSheet(); deleteWeighIn(id); });
   $("calDays").addEventListener("click", onCalDay);
   $("hero").addEventListener("click", toggleWeightInfo);
   $("goalTile").addEventListener("click", () => openPage("predict"));
