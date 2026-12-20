@@ -111,8 +111,32 @@ li b{font-size:17px}
 li .x{width:40px;height:40px;border:0;border-radius:50%;background:none;color:var(--mute);font-size:20px}
 li .x:active{background:var(--field)}
 li.out b{color:var(--claret)}
+li.none{display:block;color:var(--mute);text-align:center}
 #more{width:100%;margin-top:10px}
 #empty{color:var(--mute);text-align:center;padding:30px 8px}
+/* Calendar of weigh-ins */
+.calTop{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.calTop h2{margin:0;font-size:17px;color:var(--ink);text-transform:none;letter-spacing:0}
+.calNav{display:flex;align-items:center;justify-content:center;width:40px;height:40px;padding:0;border:0;border-radius:50%;background:var(--field);color:var(--ink)}
+.calNav:disabled{opacity:.3}
+.calNav svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.calGrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+#calHead{margin-bottom:4px}
+#calHead span{text-align:center;font-size:11.5px;font-weight:600;color:var(--mute)}
+.cd{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;aspect-ratio:1/1.05;min-height:0;padding:0;border:0;border-radius:12px;background:none;color:var(--mute);font:500 13px/1 inherit;font-family:inherit;box-shadow:none;width:auto}
+.cd small{font-size:10.5px;font-weight:700;line-height:1}
+.cd.has{background:var(--soft);color:var(--ink)}
+.cd.has small{color:var(--tealtx)}
+.cd.out small{color:var(--claret)}
+.cd.today{box-shadow:inset 0 0 0 1.5px var(--mute)}
+.cd.sel{background:var(--teal);color:#fff}
+.cd.sel small{color:#fff}
+.cd.future{opacity:.35}
+.cd:disabled{cursor:default}
+.calSum{margin:10px 2px 0;font-size:13px;color:var(--mute)}
+.listHead{display:flex;align-items:baseline;justify-content:space-between;margin:18px 2px 4px}
+.listHead h2{margin:0}
+button.link{width:auto;min-height:0;padding:4px 0;border:0;background:none;box-shadow:none;color:var(--tealtx);font-weight:600;font-size:13.5px}
 .src{display:inline-block;font-size:10.5px;font-weight:600;padding:1px 7px;border-radius:999px;background:var(--soft);color:var(--tealtx);margin-left:6px;vertical-align:1px}
 details summary{font-weight:700;font-size:16px;min-height:32px;cursor:pointer}
 
@@ -258,8 +282,16 @@ details summary{font-weight:700;font-size:16px;min-height:32px;cursor:pointer}
   <div class="bar"><button class="back" type="button" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6"/></svg></button><h1>Weigh-ins</h1></div>
   <section>
     <div id="empty">No weigh-ins yet. Weigh yourself every morning at the same time, after the bathroom and before eating.</div>
+    <div id="cal" hidden>
+      <div class="calTop"><button class="calNav" id="calPrev" type="button" aria-label="Previous month"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <h2 id="calMonth" aria-live="polite"></h2>
+        <button class="calNav" id="calNext" type="button" aria-label="Next month"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button></div>
+      <div class="calGrid" id="calHead" aria-hidden="true"></div>
+      <div class="calGrid" id="calDays" role="grid"></div>
+      <p class="calSum" id="calSum"></p>
+    </div>
+    <div class="listHead"><h2 id="listTitle"></h2><button class="link" id="listAll" type="button" hidden>Whole month</button></div>
     <ul id="list"></ul>
-    <button class="sec" id="more" type="button" hidden>Show more</button>
   </section>
 </div>
 
@@ -406,7 +438,8 @@ let items = readJson("measurements", []); // [{id, t, w}]
 let settings = Object.assign({ goal: null, auto: true, range: 90, est: null, estN: 0, estV: 0, hidden: [], lastSync: 0, mode: "smooth", manual: {}, method: "kalman", days: {}, compare: "", band: "noise" }, readJson("settings", {}));
 /** Bump when the estimate changes, so a cached estimate from an older version is recomputed. */
 const EST_VERSION = 3;
-let shown = 30;
+let calMonth = null; // first day of the month on the calendar (local time)
+let calDay = ""; // the day tapped, as a key like "2026-12-20", or "" for the whole month
 let lastRes = null;
 
 const persist = () => { store.set("measurements", JSON.stringify(items)); store.set("settings", JSON.stringify(settings)); };
@@ -848,13 +881,63 @@ function lastDot(pts, g, typical) {
 }
 
 // ---------- List ----------
+const dayKey = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+const monthStart = (ms) => { const d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), 1).getTime(); };
+const addMonths = (ms, n) => { const d = new Date(ms); return new Date(d.getFullYear(), d.getMonth() + n, 1).getTime(); };
+
+/** Weigh-ins page: a month calendar with the days you weighed, and the weigh-ins below it. */
 function renderList(res) {
   $("empty").hidden = items.length > 0;
+  $("cal").hidden = !items.length;
+  $("listTitle").parentElement.hidden = !items.length;
+  if (!items.length) { $("list").innerHTML = ""; return; }
+  const first = monthStart(items[0].t), now = monthStart(Date.now());
+  if (calMonth === null) calMonth = monthStart(items[items.length - 1].t); // start at your latest weigh-in
+  calMonth = Math.min(Math.max(calMonth, first), now);
   const byTime = new Map(res.points.map((p) => [p.time, p]));
-  const rows = [...items].reverse().slice(0, shown);
-  $("list").innerHTML = rows.map((m) => listRow(m, byTime.get(m.t))).join("");
-  $("more").hidden = items.length <= shown;
+  const next = addMonths(calMonth, 1);
+  const month = items.filter((m) => m.t >= calMonth && m.t < next);
+  renderCalendar(month, byTime, first, now);
+  const rows = (calDay ? month.filter((m) => dayKey(m.t) === calDay) : month).slice().reverse();
+  const title = calDay ? new Date(rows[0] ? rows[0].t : calMonth).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" }) : calMonth === monthStart(Date.now()) ? "This month" : new Date(calMonth).toLocaleDateString(undefined, { month: "long" });
+  $("listTitle").textContent = title.charAt(0).toUpperCase() + title.slice(1);
+  $("listAll").hidden = !calDay;
+  $("list").innerHTML = rows.length ? rows.map((m) => listRow(m, byTime.get(m.t))).join("") : `<li class="none">No weigh-ins this month</li>`;
 }
+
+/** The calendar grid: weeks from Monday, each weighed day with its weight (the last of that day). */
+function renderCalendar(month, byTime, first, now) {
+  const head = new Date(calMonth);
+  const name = head.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+  $("calMonth").textContent = name.charAt(0).toUpperCase() + name.slice(1);
+  $("calPrev").disabled = calMonth <= first;
+  $("calNext").disabled = calMonth >= now;
+  const monday = new Date(2024, 0, 1); // a Monday
+  $("calHead").innerHTML = [...Array(7)].map((_, i) => `<span>${new Date(monday.getTime() + i * DAY).toLocaleDateString(undefined, { weekday: "narrow" })}</span>`).join("");
+  const perDay = new Map();
+  for (const m of month) perDay.set(dayKey(m.t), m); // later weigh-ins of a day overwrite earlier ones
+  const lead = (head.getDay() + 6) % 7, days = new Date(head.getFullYear(), head.getMonth() + 1, 0).getDate();
+  const today = dayKey(Date.now()), endToday = Date.now();
+  let html = "<span></span>".repeat(lead);
+  for (let d = 1; d <= days; d++) {
+    const t = new Date(head.getFullYear(), head.getMonth(), d).getTime(), k = dayKey(t), m = perDay.get(k);
+    const p = m && byTime.get(m.t);
+    const cls = ["cd", m ? "has" : "", p && p.outlier ? "out" : "", k === today ? "today" : "", k === calDay ? "sel" : "", t > endToday ? "future" : ""].filter(Boolean).join(" ");
+    const label = new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "long" }) + (m ? `, ${nf(m.w)} kg` : ", no weigh-in");
+    html += `<button type="button" class="${cls}" data-day="${k}" aria-label="${esc(label)}" aria-pressed="${k === calDay}"${m ? "" : " disabled"}>${d}${m ? `<small>${nf(m.w)}</small>` : ""}</button>`;
+  }
+  $("calDays").innerHTML = html;
+  const n = perDay.size, past = calMonth === monthStart(endToday) ? new Date().getDate() : days;
+  $("calSum").textContent = n ? `Weighed on ${n} of ${past} days` : "No weigh-ins this month";
+}
+
+function onCalDay(e) {
+  const b = e.target.closest("button[data-day]");
+  if (!b || b.disabled) return;
+  calDay = calDay === b.dataset.day ? "" : b.dataset.day;
+  renderList(lastRes);
+}
+function moveMonth(n) { calMonth = addMonths(calMonth, n); calDay = ""; renderList(lastRes); }
 
 function listRow(m, p) {
   const d = new Date(m.t);
@@ -1678,7 +1761,10 @@ function bindEvents() {
   $("w").addEventListener("keydown", (e) => { if (e.key === "Enter") $("save").click(); });
   $("w").addEventListener("focus", () => { if (!$("w").value) $("t").value = localInputValue(Date.now()); });
   $("list").addEventListener("click", (e) => { const b = e.target.closest(".x"); if (b) deleteWeighIn(b.dataset.id); });
-  $("more").addEventListener("click", () => { shown += 50; render(); });
+  $("calDays").addEventListener("click", onCalDay);
+  $("calPrev").addEventListener("click", () => moveMonth(-1));
+  $("calNext").addEventListener("click", () => moveMonth(1));
+  $("listAll").addEventListener("click", () => { calDay = ""; renderList(lastRes); });
   $("chips").addEventListener("click", selectRange);
   bindChartGestures();
   $("goal").addEventListener("change", setGoal);
