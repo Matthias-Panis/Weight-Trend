@@ -591,8 +591,12 @@ function kalmanParams() {
   const base = kalmanBase(), k = SMOOTH_FACTOR ** smoothing();
   return { ...base, levelSd: base.levelSd * k, slopeSd: base.slopeSd * k };
 }
+/** A name for every stop of the slider: "Balanced" in the middle, then e.g. "Calm −3" or "Responsive +6". */
 function smoothLabel(v) {
-  return v <= -1.25 ? "Very calm" : v < -0.25 ? "Calm" : v <= 0.25 ? "Balanced" : v < 1.25 ? "Responsive" : "Very responsive";
+  const n = Math.round(v * 4); if (!n) return "Balanced";
+  const a = Math.abs(n), side = n < 0 ? "calm" : "responsive";
+  const word = a <= 2 ? `Slightly ${side}` : a <= 5 ? side[0].toUpperCase() + side.slice(1) : `Very ${side}`;
+  return `${word} ${n < 0 ? "−" : "+"}${a}`;
 }
 function onSmooth() { settings.smooth = +$("sl-smooth").value; commit(); }
 
