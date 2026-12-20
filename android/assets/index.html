@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Weight trend</title>
 <style>
-:root{color-scheme:light;--bg:#f6f3f1;--card:#ffffff;--ink:#1a1817;--mute:#6b625e;--teal:#0d7680;--tealtx:#0d7680;--claret:#a8174a;--ok:#2f8a4f;--warn:#b87400;--bad:#c62f4a;--line:#ece4e0;--header:#0d7680;--toastlink:#5fd0d6;
+:root{--bandO:.2;color-scheme:light;--bg:#f6f3f1;--card:#ffffff;--ink:#1a1817;--mute:#6b625e;--teal:#0d7680;--tealtx:#0d7680;--claret:#a8174a;--ok:#2f8a4f;--warn:#b87400;--bad:#c62f4a;--line:#ece4e0;--header:#0d7680;--toastlink:#5fd0d6;
   --soft:rgba(13,118,128,.10);--field:#f3efed;--shadow:0 1px 2px rgba(40,20,10,.05),0 4px 16px rgba(40,20,10,.05);--r:22px}
 @supports (color:color-mix(in srgb,red,blue)){:root{--soft:color-mix(in srgb,var(--teal) 12%,transparent)}input[type=range]{--track:color-mix(in srgb,var(--tealtx) 22%,transparent)}}
 [hidden]{display:none!important}
@@ -306,6 +306,7 @@ body.kb #tabbar{display:none} /* the keyboard is open: give the field the room *
 #toast button{background:none;border:0;color:var(--toastlink);font-weight:700;min-height:36px}
 
 @media(prefers-color-scheme:dark){
+  :root{--bandO:.34}
   input[type=range]{--track:rgba(95,208,214,.2)}
   :root{color-scheme:dark;--bg:#000;--card:#121212;--ink:#f2f2f2;--mute:#a1a1a1;--tealtx:#5fd0d6;--claret:#ff7aa0;--ok:#6fd38f;--warn:#f2b552;--bad:#ff7a8f;--line:#262626;--header:#0a5a62;--field:#1c1c1c;--shadow:none;--soft:rgba(95,208,214,.12)}
   @supports (color:color-mix(in srgb,red,blue)){:root{--soft:color-mix(in srgb,var(--tealtx) 14%,transparent)}}
@@ -820,7 +821,7 @@ function noiseBand(pts, g, spread, stretch) {
   };
   const up = pts.map((p) => `${g.x(p.time)},${g.y(edge(p, 1))}`);
   const dn = pts.map((p) => `${g.x(p.time)},${g.y(edge(p, -1))}`).reverse();
-  return `<polygon points="${up.concat(dn).join(" ")}" style="fill:var(--teal)" opacity=".22"/>`;
+  return `<polygon points="${up.concat(dn).join(" ")}" style="fill:var(--tealtx);opacity:var(--bandO)"/>`;
 }
 
 /** Average trend weight and change over the part of the chart on screen. */
@@ -847,8 +848,8 @@ const SWATCH = {
   line: `<path d="M2 11 Q14 3 26 7" fill="none" stroke="var(--tealtx)" stroke-width="3" stroke-linecap="round"/>`,
   unsure: `<path d="M2 11 Q14 3 26 7" fill="none" stroke="var(--tealtx)" stroke-width="3" stroke-opacity=".35" stroke-linecap="round"/>`,
   gap: `<path d="M2 9 H26" fill="none" stroke="var(--tealtx)" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 6"/>`,
-  noise: `<path d="M1 5 L6 6 L9 1 L12 6 L27 4 V12 L18 13 L15 15 L12 12 L1 12 Z" style="fill:var(--teal)" opacity=".3"/><path d="M1 9 H27" stroke="var(--tealtx)" stroke-width="2"/>`,
-  certainty: `<path d="M1 5 Q14 2 27 3 V14 Q14 15 1 12 Z" style="fill:var(--teal)" opacity=".25"/><path d="M1 9 Q14 8 27 9" fill="none" stroke="var(--tealtx)" stroke-width="2"/>`,
+  noise: `<path d="M1 5 L6 6 L9 1 L12 6 L27 4 V12 L18 13 L15 15 L12 12 L1 12 Z" style="fill:var(--tealtx)" opacity=".28"/><path d="M1 9 H27" stroke="var(--tealtx)" stroke-width="2"/>`,
+  certainty: `<path d="M1 5 Q14 2 27 3 V14 Q14 15 1 12 Z" style="fill:var(--tealtx)" opacity=".25"/><path d="M1 9 Q14 8 27 9" fill="none" stroke="var(--tealtx)" stroke-width="2"/>`,
   compare: `<path d="M2 9 H26" stroke="var(--mute)" stroke-width="2" stroke-dasharray="5 4"/>`,
   goal: `<path d="M2 8 H26" stroke="var(--claret)" stroke-dasharray="4 4"/>`,
 };
@@ -1056,7 +1057,7 @@ function band(pts, g) {
   if (pts.length <= 1) return "";
   const up = pts.map((p) => `${g.x(p.time)},${g.y(p.trend + 2 * p.trendSd)}`);
   const dn = pts.map((p) => `${g.x(p.time)},${g.y(p.trend - 2 * p.trendSd)}`).reverse();
-  return `<polygon points="${up.concat(dn).join(" ")}" style="fill:var(--teal)" opacity=".18"/>`;
+  return `<polygon points="${up.concat(dn).join(" ")}" style="fill:var(--tealtx)" opacity=".17"/>`;
 }
 
 const WEEKLY_AFTER_DAYS = 120; // zoomed out further than this, the chart shows weekly averages
