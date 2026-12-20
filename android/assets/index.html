@@ -112,11 +112,12 @@ button:active{opacity:.7}
 .legendTip b{color:var(--ink);font-weight:600}
 /* Changes: the trend over the last days, a row per period with a small chart */
 .changes{display:grid;grid-template-columns:auto 1fr auto auto;align-items:center;column-gap:14px}
+.changes .spark{display:flex;justify-content:center}
 .changes > div{display:contents}
 .changes span{padding:9px 0;border-top:1px solid var(--line);font-size:14px}
 .changes > div:first-child span{border-top:0}
 .changes .per{color:var(--mute)}
-.changes svg{display:block;width:100%;height:26px}
+.changes .spark svg{display:block;width:64px;height:20px}
 .changes .kg{font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
 .changes .dir{display:flex;align-items:center;gap:5px;color:var(--mute);font-size:13px}
 .changes .dir svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
@@ -861,7 +862,7 @@ function renderChanges(res) {
       const dir = Math.abs(diff) < 0.1 ? "flat" : diff < 0 ? "down" : "up";
       const towardGoal = settings.goal && dir !== "flat" && Math.sign(settings.goal - from) === Math.sign(diff);
       const word = { down: "Down", up: "Up", flat: "Steady" }[dir];
-      rows.push(`<div role="row"><span class="per" role="cell">${days} days</span><span role="cell">${sparkline(pts, t0, last.time, from)}</span>`
+      rows.push(`<div role="row"><span class="per" role="cell">${days} days</span><span class="spark" role="cell">${sparkline(pts, t0, last.time, from)}</span>`
         + `<span class="kg" role="cell">${kgSigned(diff)}</span><span class="dir${towardGoal ? " good" : ""}" role="cell">${DIR_ICON[dir]}${word}</span></div>`);
     }
   }
