@@ -844,7 +844,6 @@ const SWATCH = {
   dot: `<circle cx="9" cy="8" r="2.8" fill="var(--ink)" opacity=".4"/><circle cx="19" cy="5" r="2.8" fill="var(--ink)" opacity=".4"/>`,
   outlier: `<circle cx="14" cy="8" r="3.5" fill="none" stroke="var(--claret)" stroke-width="1.5"/>`,
   line: `<path d="M2 11 Q14 3 26 7" fill="none" stroke="var(--tealtx)" stroke-width="3" stroke-linecap="round"/>`,
-  now: `<circle cx="8" cy="8" r="4.5" fill="var(--tealtx)"/><circle cx="21" cy="8" r="4.5" fill="var(--tealtx)" fill-opacity=".3" stroke="var(--tealtx)" stroke-width="1.4"/>`,
   unsure: `<path d="M2 11 Q14 3 26 7" fill="none" stroke="var(--tealtx)" stroke-width="3" stroke-opacity=".35" stroke-linecap="round"/>`,
   gap: `<path d="M2 9 H26" fill="none" stroke="var(--tealtx)" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 6"/>`,
   noise: `<path d="M1 5 L6 6 L9 1 L12 6 L27 4 V12 L18 13 L15 15 L12 12 L1 12 Z" style="fill:var(--teal)" opacity=".3"/><path d="M1 9 H27" stroke="var(--tealtx)" stroke-width="2"/>`,
@@ -870,7 +869,6 @@ function renderLegend(f) {
     : legendItem("noise", "Noise range", `how far weigh-ins usually stray from the trend through water, salt and food.${f.weekly ? "" : " It stretches to each day that strays further."}`);
   $("legend").innerHTML = [
     legendItem("line", "Trend", "your weight without the daily noise."),
-    legendItem("now", "Now", "your trend today. Hollow when it is not certain yet."),
     !f.dots ? "" : f.weekly ? legendItem("dot", "Week avg", "the average of your weigh-ins per week. Zoom in to see each one.")
       : legendItem("dot", "Weigh-ins", "what the scale said."),
     band,
@@ -912,7 +910,7 @@ function chartMarkup(all, win, W, H, o) {
   const area = !on("band") ? "" : settings.band === "certainty" ? band(pts, g) : noiseBand(pts, g, noiseSpread(all), !weekly);
   const marks = !on("dots") ? "" : weekly ? weekDots(weeklyMeans(pts), g) : dots(pts, g);
   const typical = typicalSd(all);
-  const data = area + marks + (on("compare") ? compareLine(t0, t1, g) : "") + trendLine(pts, g, typical) + lastDot(pts, g, typical);
+  const data = area + marks + (on("compare") ? compareLine(t0, t1, g) : "") + trendLine(pts, g, typical);
   const html = yGrid(g, on("labels")) + xLabels(g) + (on("goal") ? goalLine(g) : "") + plotClip(g) + `<g clip-path="url(#plot)">${data}</g>`;
   return { html, g, weekly };
 }
@@ -1148,11 +1146,6 @@ function nowDot(x, y, level) {
   return `<circle cx="${x}" cy="${y}" r="${full ? 5 : 5.5}" fill="var(--tealtx)" fill-opacity="${LEVEL_OPACITY[level]}"`
     + (full ? "" : ` stroke="var(--tealtx)" stroke-width="1.6"`) + `/>`;
 }
-function lastDot(pts, g, typical) {
-  const last = pts[pts.length - 1];
-  return nowDot(g.x(last.time), g.y(last.trend), confidenceLevel(last.trendSd, typical));
-}
-
 // ---------- List ----------
 const dayKey = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 const monthStart = (ms) => { const d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), 1).getTime(); };
