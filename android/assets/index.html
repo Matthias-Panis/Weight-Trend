@@ -195,6 +195,7 @@ details summary{font-weight:700;font-size:16px;min-height:32px;cursor:pointer}
   </div>
   <div id="big">–</div>
   <p class="hline"><b id="pace"></b> <span id="paceL"></span><span id="hSd"></span></p>
+  <p class="hline2" id="hKcal"></p>
   <p class="hline2"><span id="fcL"></span> <b id="fc"></b></p>
   <div class="accent"></div>
 </header>
@@ -249,6 +250,7 @@ details summary{font-weight:700;font-size:16px;min-height:32px;cursor:pointer}
     <section>
       <h2>Pace</h2>
       <table class="ptable" id="predPace"></table>
+      <p class="note">Energy balance: how much you eat below (−) or above (+) what you burn, on average per day. Worked out from your pace with the rule of thumb that a kilo of body weight is about 7,700 kcal.</p>
     </section>
     <section class="set">
       <h2>What if</h2>
@@ -431,7 +433,7 @@ function render() {
 function renderHeader(res, data, p) {
   const pts = res.points, last = pts[pts.length - 1];
   if (!last) {
-    $("big").textContent = "–"; $("pace").textContent = ""; $("paceL").textContent = "Your trend appears after your first weigh-in."; $("hSd").textContent = ""; $("fc").textContent = ""; $("fcL").textContent = "";
+    $("big").textContent = "–"; $("pace").textContent = ""; $("paceL").textContent = "Your trend appears after your first weigh-in."; $("hSd").textContent = ""; $("hKcal").textContent = ""; $("fc").textContent = ""; $("fcL").textContent = "";
     return;
   }
   $("big").innerHTML = `${nf(last.trend)}<span>kg</span>`;
@@ -446,12 +448,26 @@ function renderHeader(res, data, p) {
   }
 }
 
+// ---------- Energy balance ----------
+const KCAL_PER_KG = 7700; // energy in a kg of body weight, mostly fat; a common rule of thumb
+
+/** Daily energy balance that matches a pace in kg per week (negative: deficit). */
+const kcalPerDay = (kgPerWeek) => kgPerWeek * KCAL_PER_KG / 7;
+
+/** "≈ 550 kcal/day deficit", rounded to 10 kcal; small values read as in balance. */
+function kcalText(kgPerWeek) {
+  const k = Math.round(kcalPerDay(kgPerWeek) / 10) * 10;
+  if (Math.abs(k) < 50) return "≈ in balance (within 50 kcal/day)";
+  return `≈ ${Math.abs(k).toLocaleString()} kcal/day ${k < 0 ? "deficit" : "surplus"}`;
+}
+
 function renderPace(pts, last) {
   const enough = pts.length >= 3;
   const sig = Math.abs(last.slopePerWeek) > 2 * last.slopeSdPerWeek;
   $("pace").textContent = enough ? `${last.slopePerWeek < 0 ? "▼" : "▲"} ${nf(Math.abs(last.slopePerWeek), 2)} kg` : "";
   $("paceL").textContent = !enough ? "More weigh-ins needed for your pace"
     : sig ? "per week" : "per week, not certain yet";
+  $("hKcal").textContent = enough ? kcalText(last.slopePerWeek) : "";
 }
 
 function renderGoalDate(goal, ms) {
@@ -992,6 +1008,8 @@ function paceRows(last) {
     rows.push([`Last ${days === 365 ? "year" : `${days} days`}`, `${signed(change, 1)} kg`, `${signed(change / ((last.time - then.time) / DAY) * 7)}/wk`]);
   }
   rows.push([`Per month at current pace`, `${signed(last.slopePerWeek * 30.44 / 7, 1)} kg`, ""]);
+  const k = Math.round(kcalPerDay(last.slopePerWeek) / 10) * 10, kSd = Math.round(2 * kcalPerDay(last.slopeSdPerWeek) / 10) * 10;
+  rows.push([`Energy balance`, `${k > 0 ? "+" : ""}${k.toLocaleString()} kcal/day`, `± ${kSd.toLocaleString()}`]);
   return rows.map((r) => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join("");
 }
 
@@ -999,7 +1017,9 @@ function renderWhatIf(last) {
   $("whatIf").value = whatIfPace; paintRange($("whatIf"));
   $("whatIfV").textContent = `${signed(whatIfPace)} kg/week`;
   const in12 = last.trend + whatIfPace * 12;
-  let txt = `In 12 weeks you would weigh ${nf(in12)} kg.`;
+  const k = Math.round(kcalPerDay(whatIfPace) / 10) * 10;
+  let txt = Math.abs(k) < 50 ? "That is about what you burn each day." : `That is a daily ${k < 0 ? "deficit" : "surplus"} of about ${Math.abs(k).toLocaleString()} kcal.`;
+  txt += ` In 12 weeks you would weigh ${nf(in12)} kg.`;
   if (settings.goal) {
     const days = daysAtPace(last, settings.goal, whatIfPace);
     txt += days === null ? ` You would not reach ${nf(settings.goal)} kg at this pace.`
