@@ -81,11 +81,14 @@ button:active{opacity:.7}
 #predChart{width:100%;height:220px;display:block}
 
 /* Legend */
-.legend{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px;margin:14px 0 4px;padding:14px 0 0;list-style:none;border-top:1px solid var(--line)}
-.legend li{display:flex;align-items:flex-start;gap:10px;padding:0;border:0;font-size:12.5px;line-height:1.35;color:var(--mute)}
-.legend li b{display:block;color:var(--ink);font-weight:600;font-size:13.5px}
-.legend svg{flex:none;width:28px;height:16px;margin-top:2px}
-.legend li.wide{grid-column:1/-1}
+/* Legend: small chips; tap one for its explanation */
+.legend{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 2px;padding:12px 0 0;border-top:1px solid var(--line)}
+.legend button{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:4px 11px 4px 8px;border:0;border-radius:16px;background:var(--field);color:var(--ink);font:500 12.5px/1 inherit;font-family:inherit;box-shadow:none;width:auto}
+.legend button[aria-expanded=true]{background:var(--soft);color:var(--tealtx);box-shadow:inset 0 0 0 1.5px var(--tealtx)}
+.legend button small{color:var(--mute);font-weight:400;font-size:12.5px}
+.legend svg{flex:none;width:22px;height:13px}
+.legendTip{margin:8px 0 0;padding:10px 12px;border-radius:14px;background:var(--field);font-size:13px;line-height:1.4;color:var(--mute)}
+.legendTip b{color:var(--ink);font-weight:600}
 
 /* Predictions */
 .kcalRow{display:flex;align-items:center;gap:10px}
@@ -233,7 +236,8 @@ details summary{font-weight:700;font-size:16px;min-height:32px;cursor:pointer}
   </div>
   <div class="stats" id="rangeStats" hidden><div><span>Average</span><b id="stAvg"></b></div><div><span>Change</span><b id="stDiff"></b></div><small id="stDates"></small></div>
   <svg id="chart" role="img" aria-label="Chart of your weight and trend"></svg>
-  <ul class="legend" id="legend" aria-label="What the chart shows"></ul>
+  <div class="legend" id="legend" role="group" aria-label="What the chart shows; tap for an explanation"></div>
+  <p class="legendTip" id="legendTip" aria-live="polite" hidden></p>
   <p class="note" id="zoomHint">Pinch to zoom, drag sideways to scroll, double-tap to go back.</p>
   <p class="note" id="params"></p>
 </section>
@@ -607,27 +611,49 @@ const SWATCH = {
   goal: `<path d="M2 8 H26" stroke="var(--claret)" stroke-dasharray="4 4"/>`,
 };
 
-function legendItem(swatch, title, text, wide) {
-  return `<li${wide ? ' class="wide"' : ""}><svg viewBox="0 0 28 16" aria-hidden="true">${SWATCH[swatch]}</svg><span><b>${title}</b>${text}</span></li>`;
+let legendOpen = ""; // the chip whose explanation is shown
+let legendText = {};
+
+/** One legend chip: a small picture, a short name and maybe a value; the explanation waits for a tap. */
+function legendItem(swatch, title, text, extra = "") {
+  legendText[swatch] = `<b>${title}:</b> ${text}`;
+  return `<button type="button" data-k="${swatch}" aria-expanded="${legendOpen === swatch}"><svg viewBox="0 0 28 16" aria-hidden="true">${SWATCH[swatch]}</svg>${title}${extra ? ` <small>${extra}</small>` : ""}</button>`;
 }
 
-/** The legend under the chart: a small picture and a short explanation per kind of mark. */
+/** The legend under the chart: a chip per kind of mark on screen; tap one to read what it means. */
 function renderLegend(f) {
+  legendText = {};
   const band = settings.band === "certainty"
-    ? legendItem("certainty", "Certainty band", "Your real weight is in here, 95% sure. Narrow where you weigh often.", true)
-    : legendItem("noise", "Noise range", `How far weigh-ins usually stray from the trend: water, salt, food.${f.weekly ? "" : " It stretches to each day that strays further."}`, true);
+    ? legendItem("certainty", "Certainty", "your real weight is in this band, 95% sure. It is narrow where you weigh often.")
+    : legendItem("noise", "Noise range", `how far weigh-ins usually stray from the trend through water, salt and food.${f.weekly ? "" : " It stretches to each day that strays further."}`);
   $("legend").innerHTML = [
-    legendItem("line", "Trend", "Your weight without the daily noise"),
-    legendItem("now", "Now", "Your trend today; hollow when not certain yet"),
-    f.weekly ? legendItem("dot", "Weekly average", "Of your weigh-ins; zoom in to see each one")
-      : legendItem("dot", "Weigh-ins", "What the scale said"),
-    f.unsure ? legendItem("unsure", "Fainter", "Few weigh-ins here, so less certain") : "",
-    f.gaps ? legendItem("gap", "Dotted", "No weigh-ins for over 4 days") : "",
-    f.outliers ? legendItem("outlier", "Outlier", "Left out of the trend") : "",
-    f.compare ? legendItem("compare", "Compare", f.compare) : "",
-    f.goal ? legendItem("goal", "Goal", `${nf(settings.goal)} kg`) : "",
+    legendItem("line", "Trend", "your weight without the daily noise."),
+    legendItem("now", "Now", "your trend today. Hollow when it is not certain yet."),
+    f.weekly ? legendItem("dot", "Week avg", "the average of your weigh-ins per week. Zoom in to see each one.")
+      : legendItem("dot", "Weigh-ins", "what the scale said."),
     band,
+    f.unsure ? legendItem("unsure", "Fainter", "few weigh-ins here, so the trend is less certain.") : "",
+    f.gaps ? legendItem("gap", "Dotted", "no weigh-ins for over 4 days.") : "",
+    f.outliers ? legendItem("outlier", "Outlier", "a weigh-in so far off that it is left out of the trend.") : "",
+    f.compare ? legendItem("compare", "Compare", `the trend by ${f.compare}, to compare with yours.`) : "",
+    f.goal ? legendItem("goal", "Goal", "the weight you set as your goal.", `${nf(settings.goal)} kg`) : "",
   ].join("");
+  if (!legendText[legendOpen]) legendOpen = "";
+  showLegendTip();
+}
+
+function showLegendTip() {
+  const tip = $("legendTip");
+  tip.hidden = !legendOpen;
+  tip.innerHTML = legendOpen ? legendText[legendOpen] : "";
+}
+
+function onLegendTap(e) {
+  const b = e.target.closest("button[data-k]");
+  if (!b) return;
+  legendOpen = legendOpen === b.dataset.k ? "" : b.dataset.k;
+  for (const x of $("legend").children) x.setAttribute("aria-expanded", String(x.dataset.k === legendOpen));
+  showLegendTip();
 }
 
 /** The points to draw and the time span: the zoomed view if there is one, else the chosen range. */
@@ -1683,6 +1709,7 @@ function bindEvents() {
   $("hcOpen").addEventListener("click", () => Android.hcOpenSettings && Android.hcOpenSettings());
   $("sync").addEventListener("click", hcSync);
   $("shareBtn").addEventListener("click", openShareSheet);
+  $("legend").addEventListener("click", onLegendTap);
   $("shareClose").addEventListener("click", closeShareSheet);
   $("shareGo").addEventListener("click", shareCard);
   $("shareChips").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setShareOpt("period", b.dataset.p === "screen" ? "screen" : +b.dataset.p); });
