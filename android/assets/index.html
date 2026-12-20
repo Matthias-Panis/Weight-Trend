@@ -13,20 +13,20 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Roboto,system-ui,sans-serif;overflow-x:hidden;padding-bottom:110px;-webkit-font-smoothing:antialiased}
 b,.num{font-variant-numeric:tabular-nums}
 
-/* Header */
-header{position:relative;overflow:hidden;background:var(--header);color:#fff;padding:14px 20px 22px;border-radius:0 0 28px 28px}
-header::before{content:"";position:absolute;inset:-40% -30% auto auto;width:320px;height:320px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.16),rgba(255,255,255,0) 70%);pointer-events:none}
-header small{opacity:.85;font-size:14px;font-weight:500;letter-spacing:.2px}
-.top{position:relative;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:36px}
+/* Header: no colored block, the weight itself stands out */
+header{padding:18px 22px 6px}
+header small{font-size:13.5px;font-weight:500;color:var(--mute);letter-spacing:.2px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:36px}
 .ttl{display:flex;align-items:center;gap:6px}
-.dot{position:absolute;top:8px;right:8px;width:9px;height:9px;border-radius:50%;background:#ff7aa0;box-shadow:0 0 0 2px var(--header)}
-#sync{background:rgba(255,255,255,.16);border:0;color:#fff;border-radius:999px;min-height:36px;padding:0 14px;font:inherit;font-size:13px;font-weight:600}
-#big{position:relative;font-size:60px;font-weight:700;line-height:1;letter-spacing:-2px;margin:10px 0 2px;font-variant-numeric:tabular-nums}
-#big span{font-size:18px;font-weight:500;opacity:.8;letter-spacing:0;margin-left:6px}
-.hrow{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
-.hrow div{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:10px 14px}
-.hrow b{display:block;font-size:21px;font-weight:700;letter-spacing:-.3px}
-.hrow span{display:block;font-size:12.5px;line-height:1.35;opacity:.82;margin-top:2px}
+.dot{position:absolute;top:8px;right:8px;width:9px;height:9px;border-radius:50%;background:#ff7aa0}
+#sync{background:var(--soft);border:0;color:var(--tealtx);border-radius:999px;min-height:34px;padding:0 14px;font:inherit;font-size:13px;font-weight:600}
+#big{font-size:68px;font-weight:700;line-height:1;letter-spacing:-2.5px;margin:6px 0 0;font-variant-numeric:tabular-nums}
+#big span{font-size:18px;font-weight:500;color:var(--mute);letter-spacing:0;margin-left:6px}
+.hline{margin:10px 0 0;font-size:14.5px;color:var(--mute)}
+.hline b{color:var(--tealtx);font-weight:700}
+.hline2{margin:2px 0 0;font-size:14.5px;color:var(--mute)}
+.hline2 b{color:var(--ink);font-weight:600}
+header .accent{width:44px;height:3px;border-radius:2px;background:var(--tealtx);margin:16px 0 0}
 
 /* Cards */
 section{background:var(--card);margin:14px 12px;border-radius:var(--r);padding:18px;box-shadow:var(--shadow)}
@@ -151,10 +151,10 @@ details summary{font-weight:700;font-size:16px;min-height:32px;cursor:pointer}
 .page{position:fixed;inset:0;background:var(--bg);overflow:auto;z-index:10;padding-bottom:110px}
 .page.tabpage .back{display:none}
 .page.tabpage .bar{padding-left:18px}
-.bar{position:sticky;top:0;display:flex;align-items:center;gap:6px;background:var(--header);color:#fff;padding:10px 8px 12px;z-index:1;border-radius:0 0 22px 22px;box-shadow:0 2px 12px rgba(0,0,0,.12)}
-.bar h1{font-size:20px;font-weight:700;margin:0;letter-spacing:-.2px}
-.bar button{background:none;border:0;color:#fff;font-size:22px;width:44px;height:44px;border-radius:50%}
-.bar button:active{background:rgba(255,255,255,.14)}
+.bar{position:sticky;top:0;display:flex;align-items:center;gap:6px;background:var(--bg);color:var(--ink);padding:12px 8px 8px;z-index:1}
+.bar h1{font-size:26px;font-weight:700;margin:0;letter-spacing:-.5px}
+.bar button{background:none;border:0;color:var(--ink);font-size:22px;width:44px;height:44px;border-radius:50%}
+.bar button:active{background:var(--field)}
 
 /* Debug */
 #dbg{white-space:pre-wrap;word-break:break-word;font:12px/1.55 ui-monospace,monospace;margin:0 0 14px;color:var(--ink);background:var(--field);border-radius:14px;padding:12px}
@@ -180,16 +180,15 @@ details summary{font-weight:700;font-size:16px;min-height:32px;cursor:pointer}
     <button id="sync" type="button" hidden>↻ Sync</button>
   </div>
   <div id="big">–</div>
-  <div class="hrow">
-    <div><b id="pace">–</b><span id="paceL">per week</span></div>
-    <div><b id="fc">–</b><span id="fcL">in 4 weeks</span></div>
-  </div>
+  <p class="hline"><b id="pace"></b> <span id="paceL"></span><span id="hSd"></span></p>
+  <p class="hline2"><span id="fcL"></span> <b id="fc"></b></p>
+  <div class="accent"></div>
 </header>
 
 
 <section>
   <div class="chips" id="chips">
-    <button data-d="30" type="button">30 d</button><button data-d="90" type="button" class="on">90 d</button><button data-d="365" type="button">1 year</button><button data-d="0" type="button">All</button>
+    <button data-d="30" type="button" aria-label="1 month">1M</button><button data-d="90" type="button" class="on" aria-label="3 months">3M</button><button data-d="365" type="button" aria-label="1 year">1Y</button><button data-d="0" type="button">All</button>
   </div>
   <div class="stats" id="rangeStats" hidden><div><span>Average</span><b id="stAvg"></b></div><div><span>Change</span><b id="stDiff"></b></div><small id="stDates"></small></div>
   <svg id="chart" role="img" aria-label="Chart of your weight and trend"></svg>
@@ -417,10 +416,11 @@ function render() {
 function renderHeader(res, data, p) {
   const pts = res.points, last = pts[pts.length - 1];
   if (!last) {
-    $("big").textContent = "–"; $("pace").textContent = "–"; $("fc").textContent = "–";
+    $("big").textContent = "–"; $("pace").textContent = ""; $("paceL").textContent = "Your trend appears after your first weigh-in."; $("hSd").textContent = ""; $("fc").textContent = ""; $("fcL").textContent = "";
     return;
   }
-  $("big").innerHTML = `${nf(last.trend)} <span>± ${nf(2 * last.trendSd)} kg</span>`;
+  $("big").innerHTML = `${nf(last.trend)}<span>kg</span>`;
+  $("hSd").textContent = ` · ± ${nf(2 * last.trendSd)} kg`;
   renderPace(pts, last);
   const goal = settings.goal;
   const days = goal ? daysToGoal(res, goal) : null;
@@ -434,20 +434,20 @@ function renderHeader(res, data, p) {
 function renderPace(pts, last) {
   const enough = pts.length >= 3;
   const sig = Math.abs(last.slopePerWeek) > 2 * last.slopeSdPerWeek;
-  $("pace").textContent = enough ? `${last.slopePerWeek > 0 ? "+" : ""}${nf(last.slopePerWeek, 2)} kg` : "–";
-  $("paceL").textContent = !enough ? "per week (more weigh-ins needed)"
-    : sig ? `per week, ${last.slopePerWeek < 0 ? "going down" : "going up"}` : "per week, not certain yet";
+  $("pace").textContent = enough ? `${last.slopePerWeek < 0 ? "▼" : "▲"} ${nf(Math.abs(last.slopePerWeek), 2)} kg` : "";
+  $("paceL").textContent = !enough ? "More weigh-ins needed for your pace"
+    : sig ? "per week" : "per week, not certain yet";
 }
 
 function renderGoalDate(goal, ms) {
   const d = new Date(ms);
   $("fc").textContent = d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: d.getFullYear() !== new Date().getFullYear() ? "numeric" : undefined });
-  $("fcL").textContent = `${nf(goal)} kg reached at this pace`;
+  $("fcL").textContent = `${nf(goal)} kg at this pace on`;
 }
 
 function renderForecast(f) {
-  $("fc").textContent = `${nf(f.trend)} kg`;
-  $("fcL").textContent = `in 4 weeks, ± ${nf(2 * f.trendSd)}`;
+  $("fc").textContent = `${nf(f.trend)} kg ± ${nf(2 * f.trendSd)}`;
+  $("fcL").textContent = "In 4 weeks";
 }
 
 function renderParamsNote(p) {

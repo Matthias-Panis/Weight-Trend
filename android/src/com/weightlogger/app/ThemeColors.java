@@ -2,7 +2,6 @@ package com.weightlogger.app;
 
 import android.content.Context;
 import android.content.res.Configuration;
-import android.graphics.Color;
 import android.os.Build;
 
 import org.json.JSONObject;
@@ -12,10 +11,6 @@ import org.json.JSONObject;
  * color in the system settings. Below Android 12 the app keeps its own teal.
  */
 final class ThemeColors {
-    /** The app's own colors, used when the system has no theme colors. */
-    static final int TEAL = Color.parseColor("#0D7680");
-    static final int TEAL_DARK = Color.parseColor("#0A5A62");
-
     private ThemeColors() {}
 
     static boolean available() { return Build.VERSION.SDK_INT >= 31; }
@@ -23,13 +18,6 @@ final class ThemeColors {
     static boolean isDark(Context c) {
         int night = c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
         return night == Configuration.UI_MODE_NIGHT_YES;
-    }
-
-    /** Color of the header and the status bar. */
-    static int header(Context c) {
-        boolean dark = isDark(c);
-        if (!available()) return dark ? TEAL_DARK : TEAL;
-        return c.getColor(dark ? android.R.color.system_accent1_800 : android.R.color.system_accent1_600);
     }
 
     /**

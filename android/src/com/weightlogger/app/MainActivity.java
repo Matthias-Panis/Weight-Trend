@@ -9,6 +9,7 @@ import android.content.res.Configuration;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebSettings;
@@ -59,9 +60,18 @@ public class MainActivity extends Activity {
     }
 
     /** Status bar in the header color, navigation bar in the page background. */
+    /** Status and navigation bar in the page color, with dark icons on the light background. */
     private void applySystemBars() {
-        getWindow().setStatusBarColor(ThemeColors.header(this));
-        getWindow().setNavigationBarColor(ThemeColors.isDark(this) ? Color.BLACK : Color.parseColor("#FFF7F4"));
+        boolean dark = ThemeColors.isDark(this);
+        int bg = dark ? Color.BLACK : Color.parseColor("#F6F3F1");
+        getWindow().setStatusBarColor(bg);
+        getWindow().setNavigationBarColor(bg);
+        int flags = 0;
+        if (!dark) {
+            flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            if (Build.VERSION.SDK_INT >= 26) flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        }
+        getWindow().getDecorView().setSystemUiVisibility(flags);
     }
 
     @Override
