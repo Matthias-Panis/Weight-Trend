@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Weight trend</title>
 <style>
-:root{color-scheme:light;--bg:#f6f3f1;--card:#ffffff;--ink:#1a1817;--mute:#6b625e;--teal:#0d7680;--tealtx:#0d7680;--claret:#a8174a;--line:#ece4e0;--header:#0d7680;--toastlink:#5fd0d6;
+:root{color-scheme:light;--bg:#f6f3f1;--card:#ffffff;--ink:#1a1817;--mute:#6b625e;--teal:#0d7680;--tealtx:#0d7680;--claret:#a8174a;--ok:#2f8a4f;--warn:#b87400;--bad:#c62f4a;--line:#ece4e0;--header:#0d7680;--toastlink:#5fd0d6;
   --soft:rgba(13,118,128,.10);--field:#f3efed;--shadow:0 1px 2px rgba(40,20,10,.05),0 4px 16px rgba(40,20,10,.05);--r:22px}
 @supports (color:color-mix(in srgb,red,blue)){:root{--soft:color-mix(in srgb,var(--teal) 12%,transparent)}input[type=range]{--track:color-mix(in srgb,var(--tealtx) 22%,transparent)}}
 [hidden]{display:none!important}
@@ -95,6 +95,13 @@ button:active{opacity:.7}
 #whatIfResult b{display:block;font-size:17px;color:var(--ink)}
 #whatIfResult span{display:block;font-size:12.5px;color:var(--mute);margin-top:2px}
 #whatIfResult .one{grid-column:1/-1}
+/* Recommended ranges: a colored strip under the pace sliders, and the zone you are in */
+.zones{position:relative;display:flex;height:5px;margin:-6px 0 6px;border-radius:3px;overflow:hidden}
+.zones i{display:block;height:100%}
+.z-slow{background:var(--tealtx);opacity:.45}.z-ok{background:var(--ok)}.z-warn{background:var(--warn)}.z-bad{background:var(--bad)}
+.zone{display:flex;gap:10px;align-items:flex-start;margin:4px 0 12px;padding:10px 12px;border-radius:14px;background:var(--field);font-size:13px;line-height:1.4;color:var(--mute)}
+.zone > i{flex:none;width:10px;height:10px;margin-top:4px;border-radius:50%;background:var(--zc,var(--tealtx))}
+.zone b{color:var(--zc,var(--ink))}
 .wiKey{display:flex;gap:16px;margin:6px 0 0;font-size:12.5px;color:var(--mute)}
 .wiKey i{display:inline-block;width:20px;height:0;margin-right:6px;vertical-align:middle;border-top:2.5px dashed var(--tealtx)}
 .wiKey i.k2{height:10px;border:0;border-radius:3px;background:var(--teal);opacity:.25}
@@ -245,7 +252,7 @@ details summary{font-weight:700;font-size:16px;min-height:32px;cursor:pointer}
 
 @media(prefers-color-scheme:dark){
   input[type=range]{--track:rgba(95,208,214,.2)}
-  :root{color-scheme:dark;--bg:#000;--card:#121212;--ink:#f2f2f2;--mute:#a1a1a1;--tealtx:#5fd0d6;--claret:#ff7aa0;--line:#262626;--header:#0a5a62;--field:#1c1c1c;--shadow:none;--soft:rgba(95,208,214,.12)}
+  :root{color-scheme:dark;--bg:#000;--card:#121212;--ink:#f2f2f2;--mute:#a1a1a1;--tealtx:#5fd0d6;--claret:#ff7aa0;--ok:#6fd38f;--warn:#f2b552;--bad:#ff7a8f;--line:#262626;--header:#0a5a62;--field:#1c1c1c;--shadow:none;--soft:rgba(95,208,214,.12)}
   @supports (color:color-mix(in srgb,red,blue)){:root{--soft:color-mix(in srgb,var(--tealtx) 14%,transparent)}}
   section{border:1px solid #1c1c1c}
   .chips button.on{background:#2a2a2a}
@@ -337,6 +344,7 @@ details summary{font-weight:700;font-size:16px;min-height:32px;cursor:pointer}
       <p class="note">Pace and kcal are the same plan: move one and the other follows.</p>
       <div class="sl"><label for="whatIf">Pace <b id="whatIfV"></b></label><input type="range" id="whatIf" min="-1.5" max="1" step="0.01"></div>
       <div class="sl"><label for="whatIfKcal">Per day <b id="whatIfKcalV"></b></label><input type="range" id="whatIfKcal" min="-1650" max="1100" step="10"></div>
+      <p class="zone" id="whatIfZone"><i></i><span><b id="whatIfZoneT"></b> <span id="whatIfZoneD"></span></span></p>
       <div class="sl"><label for="whatIfStick">Adherence <b id="whatIfStickV"></b></label><input type="range" id="whatIfStick" min="50" max="100" step="5"></div>
       <div id="whatIfResult"></div>
       <svg id="whatIfChart" role="img" aria-label="Your weight if you follow this plan"></svg>
@@ -1239,8 +1247,52 @@ function planDaysToGoal(last, pace) {
   return d === null || d > WHATIF_MAX_DAYS ? null : d;
 }
 
+/*
+ * Recommended ranges, as % of body weight per week, so they fit every weight.
+ * Cutting: 0.5–1% a week is the usual advice to keep muscle (slower when lean); above 1% is
+ * aggressive, above 1.5% too fast. Bulking: about 0.25% a week for a lean bulk; 0.25–0.5% only
+ * suits beginners (Iraki et al., 2019); faster adds mostly fat.
+ */
+const PACE_ZONES = [
+  { to: -1.5, cls: "bad", title: "Too fast.", text: "Much of it would be muscle, and it is hard to keep up. Not recommended." },
+  { to: -1.0, cls: "warn", title: "Aggressive.", text: "More muscle loss and hunger. Keep it short, with plenty of protein and strength training." },
+  { to: -0.25, cls: "ok", title: "Recommended for cutting.", text: "Fast enough to see progress, slow enough to keep your muscle." },
+  { to: -0.05, cls: "slow", title: "Slow cut.", text: "Easy to keep up, but progress is hard to see." },
+  { to: 0.05, cls: "slow", title: "Maintenance.", text: "Your weight stays about the same." },
+  { to: 0.25, cls: "ok", title: "Lean bulk.", text: "Enough to build muscle with little fat." },
+  { to: 0.5, cls: "warn", title: "Fast bulk.", text: "Only worth it when you are new to strength training; otherwise it adds more fat than muscle." },
+  { to: Infinity, cls: "bad", title: "Too fast.", text: "Most of the extra weight would be fat." },
+];
+const zoneFor = (pct) => PACE_ZONES.find((z) => pct <= z.to);
+
+/** The colored strip under a pace slider: each zone from its start to its end, in the slider's units. */
+function zoneStrip(el, perKgWeek, weight) {
+  const min = +el.min, max = +el.max;
+  let html = "", from = min;
+  for (const z of PACE_ZONES) {
+    const to = Math.min(max, z.to * weight / 100 * perKgWeek);
+    if (to > from) { html += `<i class="z-${z.cls}" style="width:${(to - from) / (max - min) * 100}%"></i>`; from = to; }
+    if (from >= max) break;
+  }
+  let strip = el.closest(".sl").querySelector(".zones");
+  if (!strip) { strip = document.createElement("div"); strip.className = "zones"; strip.setAttribute("aria-hidden", "true"); el.closest(".sl").appendChild(strip); }
+  strip.innerHTML = html;
+}
+
+function renderZone(last, pace) {
+  const pct = pace / last.trend * 100, z = zoneFor(pct);
+  const color = z.cls === "slow" ? "var(--tealtx)" : `var(--${z.cls})`;
+  for (const id of ["whatIf", "whatIfKcal"]) $(id).style.setProperty("--active", color);
+  $("whatIfZone").style.setProperty("--zc", color);
+  $("whatIfZoneT").textContent = z.title;
+  $("whatIfZoneD").textContent = `${Math.abs(pct) < 0.05 ? "" : `${nf(Math.abs(pct), 2)}% of your weight a week. `}${z.text}`;
+  zoneStrip($("whatIf"), 1, last.trend);
+  zoneStrip($("whatIfKcal"), KCAL_PER_KG / 7, last.trend);
+}
+
 function renderWhatIf(last) {
   const pace = whatIfPace, real = pace * whatIfStick / 100;
+  renderZone(last, pace);
   $("whatIf").value = pace; paintRange($("whatIf"));
   $("whatIfKcal").value = Math.round(kcalPerDay(pace) / 10) * 10; paintRange($("whatIfKcal"));
   $("whatIfStick").value = whatIfStick; paintRange($("whatIfStick"));
