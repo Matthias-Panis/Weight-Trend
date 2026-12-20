@@ -229,6 +229,7 @@ details.adv > * + *{margin-top:12px}
 #shareSheet .pri{position:sticky;bottom:0;box-shadow:0 -10px 0 6px var(--card),0 2px 8px rgba(0,0,0,.12)}
 
 /* Bottom tab bar */
+body.kb #tabbar{display:none} /* the keyboard is open: give the field the room */
 #tabbar{position:fixed;left:14px;right:14px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:25;display:flex;align-items:center;justify-content:space-around;height:64px;padding:0 6px;border-radius:999px;background:rgba(255,255,255,.9);border:1px solid var(--line);box-shadow:0 8px 30px rgba(0,0,0,.14);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
 .tab{position:relative;display:flex;align-items:center;justify-content:center;width:58px;height:48px;border:0;border-radius:999px;background:none;color:var(--ink);transition:background .15s,color .15s}
 .tab svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -2082,7 +2083,31 @@ function setGoal() { const g = num($("goal").value); settings.goal = validWeight
 function setPlannerGoal() { const g = num($("whatIfGoal").value); settings.goal = validWeight(g) ? g : null; syncGoalFields(); commit(); }
 function syncGoalFields() { const t = settings.goal ? nf(settings.goal) : ""; $("goal").value = t; $("whatIfGoal").value = t; }
 
+/**
+ * While typing: hide the tab bar and keep the field in view. The window shrinks when the keyboard
+ * opens (adjustResize), but the page does not scroll by itself, so the field could end up behind
+ * the tab bar or the keyboard.
+ */
+const isTextField = (el) => el && (el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && !["range", "checkbox", "radio", "button"].includes(el.type)));
+function keepFieldInView() {
+  const el = document.activeElement;
+  if (!isTextField(el) || el.closest("#sheet, #shareSheet")) return; // the sheets sit on the keyboard already
+  el.scrollIntoView({ block: "center", behavior: "smooth" });
+}
+function bindKeyboard() {
+  let leave = 0;
+  document.addEventListener("focusin", (e) => {
+    if (!isTextField(e.target)) return;
+    clearTimeout(leave); document.body.classList.add("kb");
+    setTimeout(keepFieldInView, 250); // after the keyboard has opened and the window has shrunk
+  });
+  document.addEventListener("focusout", () => { leave = setTimeout(() => { if (!isTextField(document.activeElement)) document.body.classList.remove("kb"); }, 120); });
+  const vv = window.visualViewport;
+  (vv || window).addEventListener("resize", () => { if (document.body.classList.contains("kb")) keepFieldInView(); });
+}
+
 function bindEvents() {
+  bindKeyboard();
   $("save").addEventListener("click", saveWeighIn);
   $("sheetClose").addEventListener("click", closeSheet);
   $("sheetScrim").addEventListener("click", () => { if (shareSheetOpen()) closeShareSheet(); else closeSheet(); });
