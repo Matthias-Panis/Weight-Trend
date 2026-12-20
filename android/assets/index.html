@@ -87,6 +87,10 @@ button:active{opacity:.7}
 .legend li.wide{grid-column:1/-1}
 
 /* Predictions */
+.kcalRow{display:flex;align-items:center;gap:10px}
+.kcalRow input{flex:1;font-size:20px;font-weight:700;text-align:center}
+.kcalRow span{color:var(--mute);font-size:14px;white-space:nowrap}
+#whatIfSign{width:50px;min-height:50px;padding:0;font-size:22px;border-radius:14px}
 .big2{font-size:30px;font-weight:700;line-height:1.15;letter-spacing:-.6px;color:var(--tealtx)}
 .ptable{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 .ptable td{padding:10px 0;border-top:1px solid var(--line)}
@@ -255,6 +259,8 @@ details summary{font-weight:700;font-size:16px;min-height:32px;cursor:pointer}
     <section class="set">
       <h2>What if</h2>
       <div class="sl"><label for="whatIf">Pace <b id="whatIfV"></b></label><input type="range" id="whatIf" min="-1.5" max="1" step="0.05"></div>
+      <div><label for="whatIfKcal">Or type kcal per day (− eat less, + eat more)</label>
+        <div class="kcalRow"><button class="sec" id="whatIfSign" type="button" aria-label="Switch between eat less and eat more">−</button><input id="whatIfKcal" type="text" inputmode="numeric" autocomplete="off" placeholder="500"><span>kcal/day</span></div></div>
       <p id="whatIfText"></p>
     </section>
   </div>
@@ -1026,6 +1032,9 @@ function paceRows(last) {
 
 function renderWhatIf(last) {
   $("whatIf").value = whatIfPace; paintRange($("whatIf"));
+  const k = Math.round(kcalPerDay(whatIfPace) / 10) * 10;
+  $("whatIfSign").textContent = k > 0 ? "+" : "−";
+  if (document.activeElement !== $("whatIfKcal")) $("whatIfKcal").value = Math.abs(k).toLocaleString();
   $("whatIfV").textContent = `${signed(whatIfPace)} kg/week · ${kcalSigned(whatIfPace)}/day`;
   const in12 = last.trend + whatIfPace * 12;
   let txt = `In 12 weeks you would weigh ${nf(in12)} kg.`;
@@ -1038,6 +1047,21 @@ function renderWhatIf(last) {
 }
 
 function onWhatIf() { whatIfPace = +$("whatIf").value; renderWhatIf(lastRes.points[lastRes.points.length - 1]); }
+
+/** A typed number of kcal per day sets the pace; the sign button says eat less or eat more. */
+function onWhatIfKcal() {
+  const typed = parseInt($("whatIfKcal").value.replace(/[^0-9]/g, ""), 10);
+  if (!Number.isFinite(typed)) return;
+  const sign = $("whatIfSign").textContent === "+" ? 1 : -1;
+  whatIfPace = Math.max(-3, Math.min(3, sign * typed * 7 / KCAL_PER_KG));
+  renderWhatIf(lastRes.points[lastRes.points.length - 1]);
+}
+
+function onWhatIfSign() {
+  $("whatIfSign").textContent = $("whatIfSign").textContent === "+" ? "−" : "+";
+  if (!$("whatIfKcal").value) $("whatIfKcal").value = "500";
+  onWhatIfKcal();
+}
 
 /** The last 8 weeks of the trend and the next 12 weeks as a widening cone. */
 function drawForecastChart(last) {
@@ -1404,6 +1428,9 @@ function bindEvents() {
   for (const b of document.querySelectorAll(".page .back")) b.addEventListener("click", closePage);
   $("hcSyncNow").addEventListener("click", hcSync);
   $("whatIf").addEventListener("input", onWhatIf);
+  $("whatIfKcal").addEventListener("input", onWhatIfKcal);
+  $("whatIfKcal").addEventListener("blur", () => renderWhatIf(lastRes.points[lastRes.points.length - 1]));
+  $("whatIfSign").addEventListener("click", onWhatIfSign);
   $("dbgCopy").addEventListener("click", shareDebug);
   $("dbgEst").addEventListener("click", estimateAgain);
   $("dbgSync").addEventListener("click", hcSync);
