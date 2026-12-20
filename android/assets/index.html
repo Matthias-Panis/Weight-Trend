@@ -26,11 +26,20 @@ header small{font-size:13.5px;font-weight:500;color:var(--mute);letter-spacing:.
 @keyframes spin{to{transform:rotate(360deg)}}
 #big{font-size:68px;font-weight:700;line-height:1;letter-spacing:-2.5px;margin:6px 0 0;font-variant-numeric:tabular-nums}
 #big span{font-size:18px;font-weight:500;color:var(--mute);letter-spacing:0;margin-left:6px}
-.hline{margin:10px 0 0;font-size:14.5px;color:var(--mute)}
-.hline b{color:var(--tealtx);font-weight:700}
-.hline2{margin:2px 0 0;font-size:14.5px;color:var(--mute)}
-.hline2 b{color:var(--ink);font-weight:600}
-header .accent{width:44px;height:3px;border-radius:2px;background:var(--tealtx);margin:16px 0 0}
+#big em{font-style:normal;font-size:16px;font-weight:500;color:var(--mute);letter-spacing:0;margin-left:10px}
+.hnote{margin:8px 0 0;font-size:14px;color:var(--mute)}
+/* Header tiles: pace, and goal date or forecast */
+.tiles{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin:16px 0 0}
+.tile{padding:12px 14px;border-radius:18px;background:var(--card);box-shadow:var(--shadow)}
+.tile small{display:block;font-size:12.5px;font-weight:500;color:var(--mute);letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile b{display:block;margin:5px 0 3px;font-size:21px;font-weight:700;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}
+.tile b.tl{color:var(--tealtx)}
+.tile b small{display:inline;font-size:13px;font-weight:500;color:var(--tealtx)}
+.tile > span{display:block;font-size:12.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gbar{height:8px;margin:14px 0 0;border-radius:4px;background:var(--soft);overflow:hidden}
+.gbar i{display:block;height:100%;width:0;border-radius:4px;background:var(--tealtx);transition:width .4s cubic-bezier(.2,.8,.2,1)}
+.gbarL{display:flex;justify-content:space-between;margin-top:6px}
+.gbarL small{font-size:12.5px;font-weight:400}
 
 /* Cards */
 section{background:var(--card);margin:14px 12px;border-radius:var(--r);padding:18px;box-shadow:var(--shadow)}
@@ -253,10 +262,13 @@ details summary{font-weight:700;font-size:16px;min-height:32px;cursor:pointer}
     <button id="sync" class="hbtn" type="button" aria-label="Sync with Health Connect" hidden><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.7-4.3M4 5v4h4M4 13a8 8 0 0 0 14.7 4.3M20 19v-4h-4"/></svg></button></div>
   </div>
   <div id="big">–</div>
-  <p class="hline"><b id="pace"></b><span id="paceL"></span> <b id="hKcal"></b><span id="hKcalL"></span></p>
-  <p class="hline2" id="hSd"></p>
-  <p class="hline2"><span id="fcL"></span> <b id="fc"></b></p>
-  <div class="accent"></div>
+  <p class="hnote" id="hNote" hidden></p>
+  <div class="tiles" id="tiles" hidden>
+    <div class="tile"><small>Pace</small><b id="pace"></b><span id="hKcal"></span></div>
+    <div class="tile"><small id="fcL"></small><b id="fc"></b><span id="fcSub"></span></div>
+  </div>
+  <div id="goalBar" hidden><div class="gbar" role="progressbar" aria-label="Progress to your goal" aria-valuemin="0" aria-valuemax="100"><i id="gbarFill"></i></div>
+    <div class="gbarL"><small id="gbarStart"></small><small id="gbarPct"></small></div></div>
 </header>
 
 
@@ -516,23 +528,25 @@ function render() {
 // ---------- Header ----------
 function renderHeader(res, data, p) {
   const pts = res.points, last = pts[pts.length - 1];
+  $("tiles").hidden = !last; $("shareBtn").hidden = !last;
   if (!last) {
-    $("shareBtn").hidden = true;
-    $("big").textContent = "–"; $("pace").textContent = ""; $("paceL").textContent = "Your trend appears after your first weigh-in."; $("hSd").textContent = ""; $("hKcal").textContent = ""; $("hKcalL").textContent = ""; $("fc").textContent = ""; $("fcL").textContent = "";
+    $("big").textContent = "–"; $("goalBar").hidden = true;
+    headerNote("Your trend appears after your first weigh-in.");
     return;
   }
-  $("big").innerHTML = `${nf(last.trend)}<span>kg</span>`;
-  $("shareBtn").hidden = false;
-  $("hSd").textContent = `± ${nf(2 * last.trendSd)} kg`;
+  $("big").innerHTML = `${nf(last.trend)}<span>kg</span><em>± ${nf(2 * last.trendSd)}</em>`;
+  headerNote("");
   renderPace(pts, last);
   const goal = settings.goal;
   const days = goal ? daysToGoal(res, goal) : null;
-  if (goal && days !== null) renderGoalDate(goal, last.time + days * DAY);
+  if (goal) renderGoalDate(goal, days === null ? null : last.time + days * DAY, last);
   else {
     const at = last.time + 28 * DAY;
     renderForecast(settings.method === "kalman" ? forecast(data, at, { params: p }) : forecastFromResult(res, at));
   }
+  renderGoalBar(pts, last, goal);
 }
+function headerNote(text) { $("hNote").textContent = text; $("hNote").hidden = !text; }
 
 // ---------- Energy balance ----------
 const KCAL_PER_KG = 7700; // energy in a kg of body weight, mostly fat; a common rule of thumb
@@ -549,22 +563,39 @@ function kcalSigned(kgPerWeek) {
 function renderPace(pts, last) {
   const enough = pts.length >= 3;
   const sig = Math.abs(last.slopePerWeek) > 2 * last.slopeSdPerWeek;
-  $("pace").textContent = enough ? `${last.slopePerWeek < 0 ? "▼" : "▲"} ${nf(Math.abs(last.slopePerWeek), 2)} kg` : "";
-  $("paceL").textContent = enough ? " per week ·" : "More weigh-ins needed for your pace";
-  $("hKcal").textContent = enough ? kcalSigned(last.slopePerWeek) : "";
-  $("hKcalL").textContent = enough ? " per day" : "";
-  if (enough && !sig) $("hSd").textContent += " · pace not certain yet";
+  $("pace").innerHTML = enough ? `${last.slopePerWeek < 0 ? "▼" : "▲"} ${nf(Math.abs(last.slopePerWeek), 2)}<small> kg/week</small>` : "–";
+  $("pace").className = enough ? "tl" : "";
+  $("hKcal").textContent = enough ? `${kcalSigned(last.slopePerWeek)} per day` : "A few more weigh-ins";
+  if (enough && !sig) headerNote("Pace not certain yet: weigh in a few more days.");
 }
-
-function renderGoalDate(goal, ms) {
-  const d = new Date(ms);
-  $("fc").textContent = d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: d.getFullYear() !== new Date().getFullYear() ? "numeric" : undefined });
-  $("fcL").textContent = `${nf(goal)} kg at this pace on`;
+/** Goal tile: the date at this pace and how far to go. */
+function renderGoalDate(goal, ms, last) {
+  $("fcL").textContent = `Goal ${nf(goal)} kg`;
+  if (ms === null) { $("fc").textContent = "Not at this pace"; $("fc").style.fontSize = "16px"; }
+  else {
+    const d = new Date(ms); $("fc").style.fontSize = "";
+    $("fc").textContent = d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: d.getFullYear() !== new Date().getFullYear() ? "numeric" : undefined });
+  }
+  const togo = Math.abs(goal - last.trend);
+  $("fcSub").textContent = togo < 0.05 ? "Reached" : `${nf(togo)} kg to go`;
 }
-
+/** Without a goal the tile shows where you will be in 4 weeks. */
 function renderForecast(f) {
-  $("fc").textContent = `${nf(f.trend)} kg ± ${nf(2 * f.trendSd)}`;
-  $("fcL").textContent = "In 4 weeks";
+  $("fcL").textContent = "In 4 weeks"; $("fc").style.fontSize = "";
+  $("fc").textContent = `${nf(f.trend)} kg`;
+  $("fcSub").textContent = `± ${nf(2 * f.trendSd)} kg`;
+}
+/** Progress from your first trend weight to the goal; hidden without a goal or when it was never ahead of you. */
+function renderGoalBar(pts, last, goal) {
+  const start = pts[0].trend, total = goal - start;
+  const show = !!goal && Math.abs(total) >= 0.5;
+  $("goalBar").hidden = !show;
+  if (!show) return;
+  const done = Math.max(0, Math.min(1, (last.trend - start) / total));
+  $("gbarFill").style.width = `${done * 100}%`;
+  $("goalBar").querySelector(".gbar").setAttribute("aria-valuenow", String(Math.round(done * 100)));
+  $("gbarStart").textContent = `Start ${nf(start)} kg`;
+  $("gbarPct").textContent = `${Math.round(done * 100)}% of the way`;
 }
 
 function renderParamsNote(p) {
@@ -1445,7 +1476,7 @@ async function drawShareCard(o) {
     y += 58;
   }
   // goal date or forecast (both give away the weight, so only with it)
-  if (o.goal && o.weight && $("fc").textContent) { text(`${$("fcL").textContent} ${$("fc").textContent}`, P, y, 34, c.mute); y += 54; }
+  if (o.goal && o.weight && $("fc").textContent) { text(`${$("fcL").textContent}: ${$("fc").textContent}`, P, y, 34, c.mute); y += 54; }
   // average and change for the period
   if (o.stats && st && (o.weight || o.chart)) {
     const parts = [o.weight ? `Average ${nf(st.avg)} kg` : "", o.weight ? `Change ${kgSigned(st.diff)}` : ""].filter(Boolean);
