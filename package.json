@@ -1,6 +1,6 @@
 {
   "name": "weight-trend",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "private": true,
   "description": "Kalman-filter weight trend with an Android app that syncs with Health Connect (Google Health).",
   "type": "module",
