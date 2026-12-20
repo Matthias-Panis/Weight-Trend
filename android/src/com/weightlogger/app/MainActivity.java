@@ -90,6 +90,12 @@ public class MainActivity extends Activity {
         return health.canRead() ? (health.canWrite() ? "granted" : "readonly") : "denied";
     }
 
+    /** "granted", "denied" or "unsupported" for reading data older than 30 days. */
+    String historyStatus() {
+        if (!healthAvailable() || !health.historySupported()) return "unsupported";
+        return health.canReadHistory() ? "granted" : "denied";
+    }
+
     private boolean healthAvailable() { return health != null && health.available(); }
 
     @Override
@@ -119,7 +125,7 @@ public class MainActivity extends Activity {
     }
 
     private void requestHealthAccess() {
-        requestPermissions(new String[]{HealthSync.READ, HealthSync.WRITE}, REQ_HEALTH);
+        requestPermissions(health.permissionsToRequest(), REQ_HEALTH);
     }
 
     private void openHealthSettings() {
@@ -153,6 +159,9 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String hcStatus() { return healthStatus(); }
+
+        @JavascriptInterface
+        public String hcHistory() { return historyStatus(); }
 
         @JavascriptInterface
         public void hcConnect() {

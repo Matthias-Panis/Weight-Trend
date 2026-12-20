@@ -88,6 +88,12 @@ body{padding-bottom:84px}
   </div>
 </section>
 
+<section id="histCard" hidden>
+  <h2>Only the last month?</h2>
+  <p class="note" id="histText">Health Connect only shares weigh-ins from 30 days before you connected, unless you also allow access to past data.</p>
+  <button class="pri" id="histBtn" type="button">Allow past data</button>
+</section>
+
 <section>
   <div class="chips" id="chips">
     <button data-d="30" type="button">30 d</button><button data-d="90" type="button" class="on">90 d</button><button data-d="365" type="button">1 year</button><button data-d="0" type="button">All</button>
@@ -464,6 +470,7 @@ function bindEvents() {
   $("exp").addEventListener("click", exportCsv);
   $("wipe").addEventListener("click", wipeLocal);
   $("hcBtn").addEventListener("click", hcConnect);
+  $("histBtn").addEventListener("click", hcAllowHistory);
   $("hcOpen").addEventListener("click", () => Android.hcOpenSettings && Android.hcOpenSettings());
   $("sync").addEventListener("click", hcSync);
 }
@@ -476,6 +483,8 @@ SOURCES[OWN] = "this app";
 const sourceName = (pkg) => SOURCES[pkg] || (pkg ? pkg.split(".").slice(-1)[0] : "Health Connect");
 const readHcStatus = () => (window.Android && Android.hcStatus ? Android.hcStatus() : null);
 let hcState = readHcStatus() || "unsupported";
+const readHistoryStatus = () => (window.Android && Android.hcHistory ? Android.hcHistory() : "unsupported");
+let histState = readHistoryStatus();
 let syncing = false, justInserted = 0;
 const hcConnected = () => hcState === "granted" || hcState === "readonly";
 
@@ -485,8 +494,24 @@ function hcRender() {
   $("sync").hidden = !on;
   $("hcSet").hidden = hcState === "unsupported";
   if (hcState === "denied" && settings.askedHc) renderHcDenied();
+  renderHistoryCard(on);
   $("hcNote").textContent = hcNoteText(on);
   $("sync").textContent = syncing ? "Syncing…" : "↻ Sync";
+}
+
+/** Shown when connected but Health Connect still hides data older than 30 days. */
+function renderHistoryCard(on) {
+  $("histCard").hidden = !(on && histState === "denied");
+  if (settings.askedHist) {
+    $("histText").textContent = "Turn on “Access past data” for Weight trend in the Health Connect settings to see all your older weigh-ins.";
+    $("histBtn").textContent = "Open Health Connect settings";
+  }
+}
+
+/** Ask for the history permission once; after that, the system only allows it in the settings. */
+function hcAllowHistory() {
+  if (settings.askedHist) { Android.hcOpenSettings(); return; }
+  settings.askedHist = true; persist(); Android.hcConnect();
 }
 
 function renderHcDenied() {
@@ -534,7 +559,7 @@ window.onHealthData = (list) => {
   if (added > 0) toast(`${added} new ${added === 1 ? "weigh-in" : "weigh-ins"} from Health Connect.`);
 };
 window.onHealthError = (msg) => { syncing = false; hcRender(); toast(msg); };
-window.onHealthStatus = (st) => { hcState = st; hcRender(); if (hcConnected()) hcSync(); else toast("No access to your weight in Health Connect."); };
+window.onHealthStatus = (st) => { hcState = st; histState = readHistoryStatus(); hcRender(); if (hcConnected()) hcSync(); else toast("No access to your weight in Health Connect."); };
 window.onHealthInserted = (localId, ok) => {
   const m = items.find((x) => x.id === localId);
   if (m) delete m.pending;
@@ -542,7 +567,12 @@ window.onHealthInserted = (localId, ok) => {
   justInserted++; hcSync();
 };
 window.onHealthDeleted = (id, ok) => { if (!ok) { toast("Deleting from Health Connect failed."); } hcSync(); };
-window.onAppResume = () => { applyThemeColors(); const st = readHcStatus() || hcState; if (st !== hcState) { hcState = st; hcRender(); } hcSync(); };
+window.onAppResume = () => {
+  applyThemeColors();
+  const st = readHcStatus() || hcState, hist = readHistoryStatus();
+  if (st !== hcState || hist !== histState) { hcState = st; histState = hist; hcRender(); }
+  hcSync();
+};
 
 // ---------- Theme colors (Material You, Android 12+) ----------
 const darkQuery = matchMedia("(prefers-color-scheme: dark)");

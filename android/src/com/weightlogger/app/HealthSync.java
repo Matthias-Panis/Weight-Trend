@@ -28,6 +28,8 @@ import java.util.concurrent.Executor;
 final class HealthSync {
     static final String READ = "android.permission.health.READ_WEIGHT";
     static final String WRITE = "android.permission.health.WRITE_WEIGHT";
+    /** Data older than 30 days before the first grant (Android 15, or Android 14 with a recent Health Connect). */
+    static final String HISTORY = "android.permission.health.READ_HEALTH_DATA_HISTORY";
 
     interface Js { void call(String script); }
 
@@ -48,6 +50,23 @@ final class HealthSync {
     boolean canRead() { return act.checkSelfPermission(READ) == PackageManager.PERMISSION_GRANTED; }
 
     boolean canWrite() { return act.checkSelfPermission(WRITE) == PackageManager.PERMISSION_GRANTED; }
+
+    /** Does this device know the history permission at all? */
+    boolean historySupported() {
+        try {
+            act.getPackageManager().getPermissionInfo(HISTORY, 0);
+            return true;
+        } catch (PackageManager.NameNotFoundException e) {
+            return false;
+        }
+    }
+
+    boolean canReadHistory() { return act.checkSelfPermission(HISTORY) == PackageManager.PERMISSION_GRANTED; }
+
+    /** The permissions to ask for: read and write, plus history where the device supports it. */
+    String[] permissionsToRequest() {
+        return historySupported() ? new String[]{READ, WRITE, HISTORY} : new String[]{READ, WRITE};
+    }
 
     void readAll() {
         if (!available() || !canRead()) return;
