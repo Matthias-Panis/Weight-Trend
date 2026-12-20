@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Weight trend</title>
 <style>
-:root{color-scheme:light;--bg:#fff7f4;--card:#ffffff;--ink:#1a1817;--mute:#6b5d58;--teal:#0d7680;--tealtx:#0d7680;--claret:#990f3d;--line:#efd9d2}
+:root{color-scheme:light;--bg:#fff7f4;--card:#ffffff;--ink:#1a1817;--mute:#6b5d58;--teal:#0d7680;--tealtx:#0d7680;--claret:#990f3d;--line:#efd9d2;--header:#0d7680;--toastlink:#5fd0d6}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,Roboto,sans-serif;overflow-x:hidden}
-header{background:var(--teal);color:#fff;padding:18px 18px 22px}
+header{background:var(--header);color:#fff;padding:18px 18px 22px}
 header small{opacity:.85;font-size:14px}
 #big{font-size:52px;font-weight:800;line-height:1.05;letter-spacing:-.5px}
 #big span{font-size:20px;font-weight:600;opacity:.85}
@@ -47,7 +47,7 @@ details summary{font-weight:700;font-size:17px;min-height:32px;cursor:pointer}
 .chk input{width:22px;min-height:22px;accent-color:var(--teal)}
 .note{font-size:13px;color:var(--mute);margin:4px 0 0}
 #toast{position:fixed;left:12px;right:12px;bottom:16px;background:#1a1817;color:#fff;border-radius:12px;padding:12px 14px;display:none;align-items:center;justify-content:space-between;gap:10px;box-shadow:0 6px 24px rgba(0,0,0,.25)}
-#toast button{background:none;border:0;color:#5fd0d6;font:inherit;font-weight:700;min-height:36px}
+#toast button{background:none;border:0;color:var(--toastlink);font:inherit;font-weight:700;min-height:36px}
 #empty{color:var(--mute);text-align:center;padding:30px 0}
 .top{display:flex;justify-content:space-between;align-items:center;gap:8px}
 #sync{background:rgba(255,255,255,.16);border:0;color:#fff;border-radius:18px;min-height:36px;padding:0 12px;font:inherit;font-size:13px}
@@ -58,7 +58,7 @@ details summary{font-weight:700;font-size:17px;min-height:32px;cursor:pointer}
 #hcBtn{grid-column:1/-1;margin-top:0}
 .src{display:inline-block;font-size:11px;padding:1px 6px;border-radius:8px;background:var(--line);color:var(--mute);margin-left:6px;vertical-align:1px}
 body{padding-bottom:84px}
-@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#17110f;--card:#241b18;--ink:#f3e9e5;--mute:#b6a39c;--tealtx:#5fd0d6;--claret:#ff7aa0;--line:#3a2c27}header{background:#0a5a62}input,textarea{background:#1c1513}}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#000;--card:#111;--ink:#f2f2f2;--mute:#a3a3a3;--tealtx:#5fd0d6;--claret:#ff7aa0;--line:#2a2a2a;--header:#0a5a62}input,textarea{background:#000}#toast{background:#1c1c1c;border:1px solid var(--line)}}
 </style>
 </head>
 <body>
@@ -82,7 +82,7 @@ body{padding-bottom:84px}
 
 <section id="hcCard" hidden>
   <div id="hc">
-    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="20" fill="#0d7680"/><path d="M20 30s-9-5.6-9-12a5 5 0 0 1 9-3 5 5 0 0 1 9 3c0 6.4-9 12-9 12z" fill="#fff"/></svg>
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="20" style="fill:var(--teal)"/><path d="M20 30s-9-5.6-9-12a5 5 0 0 1 9-3 5 5 0 0 1 9 3c0 6.4-9 12-9 12z" fill="#fff"/></svg>
     <p><b id="hcTitle">Connect to Google Health</b><span id="hcText">Through Health Connect, weigh-ins from your scale, Fitbit or Google Fit come in automatically.</span></p>
     <button class="pri" id="hcBtn" type="button">Connect</button>
   </div>
@@ -130,8 +130,10 @@ const $ = (i) => document.getElementById(i);
 const DAY = 86400000;
 const nf = (x, d = 1) => x.toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d });
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const pad2 = (n) => String(n).padStart(2, "0");
+const validWeight = (w) => w > 20 && w < 400;
 
-// Storage: Android bridge in the app, localStorage in a browser.
+// ---------- Storage: Android bridge in the app, localStorage in a browser ----------
 const store = {
   get(k) { try { return window.Android ? Android.load(k) : localStorage.getItem(k); } catch (e) { return null; } },
   set(k, v) { try { window.Android ? Android.save(k, v) : localStorage.setItem(k, v); } catch (e) {} },
@@ -145,277 +147,445 @@ let lastRes = null;
 
 const persist = () => { store.set("measurements", JSON.stringify(items)); store.set("settings", JSON.stringify(settings)); };
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+/** Save, then redraw everything. */
+const commit = () => { persist(); render(); };
 
 function localInputValue(ms) {
-  const d = new Date(ms); const p = (n) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 }
 const num = (s) => { const v = parseFloat(String(s).replace(",", ".")); return Number.isFinite(v) ? v : NaN; };
+const toData = (list) => list.map((m) => ({ time: m.t, weight: m.w }));
+
+// ---------- Trend ----------
+const usesEstimate = () => settings.auto && items.length >= 30;
 
 function params() {
-  if (settings.auto && items.length >= 30) {
-    if (!settings.est || settings.estN !== items.length) {
-      settings.est = estimateParams(items.map((m) => ({ time: m.t, weight: m.w })));
-      settings.estN = items.length; persist();
-    }
-    return settings.est;
+  if (!usesEstimate()) return DEFAULT_PARAMS;
+  if (!settings.est || settings.estN !== items.length) {
+    settings.est = estimateParams(toData(items));
+    settings.estN = items.length; persist();
   }
-  return DEFAULT_PARAMS;
+  return settings.est;
 }
 
 function render() {
   items.sort((a, b) => a.t - b.t);
-  const data = items.map((m) => ({ time: m.t, weight: m.w }));
+  const data = toData(items);
   const p = params();
   const res = computeTrend(data, { params: p, mode: "smooth" });
   lastRes = res;
-  const pts = res.points, last = pts[pts.length - 1];
-
-  // Header
-  if (!last) {
-    $("big").textContent = "–"; $("pace").textContent = "–"; $("fc").textContent = "–";
-  } else {
-    $("big").innerHTML = `${nf(last.trend)} <span>± ${nf(2 * last.trendSd)} kg</span>`;
-    const sig = Math.abs(last.slopePerWeek) > 2 * last.slopeSdPerWeek;
-    $("pace").textContent = pts.length < 3 ? "–" : `${last.slopePerWeek > 0 ? "+" : ""}${nf(last.slopePerWeek, 2)} kg`;
-    $("paceL").textContent = pts.length < 3 ? "per week (more weigh-ins needed)" : sig ? `per week, ${last.slopePerWeek < 0 ? "going down" : "going up"}` : "per week, not certain yet";
-    const goal = settings.goal;
-    const days = goal ? daysToGoal(res, goal) : null;
-    if (goal && days !== null) {
-      const d = new Date(last.time + days * DAY);
-      $("fc").textContent = d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: d.getFullYear() !== new Date().getFullYear() ? "numeric" : undefined });
-      $("fcL").textContent = `${nf(goal)} kg reached at this pace`;
-    } else {
-      const f = forecast(data, last.time + 28 * DAY, { params: p });
-      $("fc").textContent = `${nf(f.trend)} kg`;
-      $("fcL").textContent = `in 4 weeks, ± ${nf(2 * f.trendSd)}`;
-    }
-  }
-  $("params").textContent = settings.auto && items.length >= 30
-    ? `Noise estimated from your data: scale ± ${nf(p.measurementSd, 2)} kg per day.`
-    : `Default settings (scale ± ${nf(p.measurementSd, 2)} kg). From 30 weigh-ins the app adapts to your data.`;
-
+  renderHeader(res, data, p);
+  renderParamsNote(p);
   drawChart(res);
   renderList(res);
 }
 
+// ---------- Header ----------
+function renderHeader(res, data, p) {
+  const pts = res.points, last = pts[pts.length - 1];
+  if (!last) {
+    $("big").textContent = "–"; $("pace").textContent = "–"; $("fc").textContent = "–";
+    return;
+  }
+  $("big").innerHTML = `${nf(last.trend)} <span>± ${nf(2 * last.trendSd)} kg</span>`;
+  renderPace(pts, last);
+  const goal = settings.goal;
+  const days = goal ? daysToGoal(res, goal) : null;
+  if (goal && days !== null) renderGoalDate(goal, last.time + days * DAY);
+  else renderForecast(forecast(data, last.time + 28 * DAY, { params: p }));
+}
+
+function renderPace(pts, last) {
+  const enough = pts.length >= 3;
+  const sig = Math.abs(last.slopePerWeek) > 2 * last.slopeSdPerWeek;
+  $("pace").textContent = enough ? `${last.slopePerWeek > 0 ? "+" : ""}${nf(last.slopePerWeek, 2)} kg` : "–";
+  $("paceL").textContent = !enough ? "per week (more weigh-ins needed)"
+    : sig ? `per week, ${last.slopePerWeek < 0 ? "going down" : "going up"}` : "per week, not certain yet";
+}
+
+function renderGoalDate(goal, ms) {
+  const d = new Date(ms);
+  $("fc").textContent = d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: d.getFullYear() !== new Date().getFullYear() ? "numeric" : undefined });
+  $("fcL").textContent = `${nf(goal)} kg reached at this pace`;
+}
+
+function renderForecast(f) {
+  $("fc").textContent = `${nf(f.trend)} kg`;
+  $("fcL").textContent = `in 4 weeks, ± ${nf(2 * f.trendSd)}`;
+}
+
+function renderParamsNote(p) {
+  $("params").textContent = usesEstimate()
+    ? `Noise estimated from your data: scale ± ${nf(p.measurementSd, 2)} kg per day.`
+    : `Default settings (scale ± ${nf(p.measurementSd, 2)} kg). From 30 weigh-ins the app adapts to your data.`;
+}
+
+// ---------- Chart ----------
 function drawChart(res) {
   const svg = $("chart"), W = svg.clientWidth, H = svg.clientHeight;
   const all = res.points;
   if (!all.length || !W) { svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle">Your chart appears after your first weigh-in</text>`; return; }
+  const { pts, t0, t1 } = chartWindow(all);
+  const { lo, hi } = weightRange(pts);
+  const g = chartGeometry(W, H, t0, t1, lo, hi);
+  svg.innerHTML = yGrid(g) + xLabels(g) + goalLine(g) + band(pts, g) + dots(pts, g) + trendLine(pts, g) + lastDot(pts, g);
+}
+
+/** The points inside the chosen range (30 d, 90 d, 1 year or all) and the time span to draw. */
+function chartWindow(all) {
   const end = Math.max(Date.now(), all[all.length - 1].time);
   const from = settings.range ? end - settings.range * DAY : all[0].time;
   let pts = all.filter((p) => p.time >= from);
   if (!pts.length) pts = all.slice(-1);
-  const L = 36, R = 10, T = 10, B = 24;
-  const t0 = Math.min(from, pts[0].time), t1 = end;
+  return { pts, t0: Math.min(from, pts[0].time), t1: end };
+}
+
+/** Weight axis: all weigh-ins and the trend band (outliers left out), plus the goal when it is near. */
+function weightRange(pts) {
   let lo = Infinity, hi = -Infinity;
   for (const p of pts) { if (!p.outlier) { lo = Math.min(lo, p.weight, p.trend - 2 * p.trendSd); hi = Math.max(hi, p.weight, p.trend + 2 * p.trendSd); } }
   if (settings.goal && settings.goal > lo - 3 && settings.goal < hi + 3) { lo = Math.min(lo, settings.goal); hi = Math.max(hi, settings.goal); }
   lo = Math.floor(lo - 0.3); hi = Math.ceil(hi + 0.3); if (hi - lo < 2) { hi += 1; lo -= 1; }
+  return { lo, hi };
+}
+
+function chartGeometry(W, H, t0, t1, lo, hi) {
+  const L = 36, R = 10, T = 10, B = 24;
   const x = (t) => L + (t - t0) / Math.max(t1 - t0, 1) * (W - L - R);
   const y = (v) => T + (hi - v) / (hi - lo) * (H - T - B);
   const cy = (v) => Math.max(T, Math.min(H - B, y(v)));
+  return { W, H, L, R, T, B, t0, t1, lo, hi, x, y, cy };
+}
+
+function yGrid(g) {
   let s = "";
-  const step = Math.max(1, Math.ceil((hi - lo) / 5));
-  for (let v = Math.ceil(lo); v <= hi; v += step) s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 5}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
-  // x-labels
+  const step = Math.max(1, Math.ceil((g.hi - g.lo) / 5));
+  for (let v = Math.ceil(g.lo); v <= g.hi; v += step) s += `<line x1="${g.L}" x2="${g.W - g.R}" y1="${g.y(v)}" y2="${g.y(v)}" stroke="var(--line)"/><text x="${g.L - 5}" y="${g.y(v) + 4}" text-anchor="end">${v}</text>`;
+  return s;
+}
+
+/** Weekly ticks (Mondays) up to 45 days, monthly ticks beyond that. */
+function timeTicks(t0, t1) {
   const span = (t1 - t0) / DAY, ticks = [];
   const d = new Date(t0); d.setHours(0, 0, 0, 0);
   if (span <= 45) { d.setDate(d.getDate() + ((8 - d.getDay()) % 7)); for (; d.getTime() <= t1; d.setDate(d.getDate() + 7)) ticks.push([d.getTime(), d.toLocaleDateString(undefined, { day: "numeric", month: "short" })]); }
   else { d.setDate(1); d.setMonth(d.getMonth() + 1); for (; d.getTime() <= t1; d.setMonth(d.getMonth() + 1)) ticks.push([d.getTime(), d.toLocaleDateString(undefined, { month: "short" })]); }
-  const every = Math.ceil(ticks.length / Math.max(1, Math.floor((W - L) / 60)));
-  ticks.forEach(([t, lab], i) => { if (i % every === 0) s += `<text x="${x(t)}" y="${H - 6}" text-anchor="middle">${lab}</text>`; });
-  if (settings.goal && settings.goal >= lo && settings.goal <= hi) s += `<line x1="${L}" x2="${W - R}" y1="${y(settings.goal)}" y2="${y(settings.goal)}" stroke="var(--claret)" stroke-dasharray="4 4"/>`;
-  if (pts.length > 1) {
-    const up = pts.map((p) => `${x(p.time)},${y(p.trend + 2 * p.trendSd)}`);
-    const dn = pts.map((p) => `${x(p.time)},${y(p.trend - 2 * p.trendSd)}`).reverse();
-    s += `<polygon points="${up.concat(dn).join(" ")}" fill="#0d7680" opacity=".18"/>`;
-  }
-  s += pts.map((p) => `<circle cx="${x(p.time)}" cy="${cy(p.weight)}" r="2.8" ${p.outlier ? 'fill="none" stroke="var(--claret)" stroke-width="1.5"' : 'fill="var(--ink)" opacity=".4"'}/>`).join("");
-  if (pts.length > 1) s += `<polyline points="${pts.map((p) => `${x(p.time)},${y(p.trend)}`).join(" ")}" fill="none" stroke="var(--tealtx)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`;
-  const last = pts[pts.length - 1];
-  s += `<circle cx="${x(last.time)}" cy="${y(last.trend)}" r="5" fill="var(--tealtx)"/>`;
-  svg.innerHTML = s;
+  return ticks;
 }
 
+/** Time labels, thinned out so they are at least ~60 px apart. */
+function xLabels(g) {
+  const ticks = timeTicks(g.t0, g.t1);
+  const every = Math.ceil(ticks.length / Math.max(1, Math.floor((g.W - g.L) / 60)));
+  let s = "";
+  ticks.forEach(([t, lab], i) => { if (i % every === 0) s += `<text x="${g.x(t)}" y="${g.H - 6}" text-anchor="middle">${lab}</text>`; });
+  return s;
+}
+
+function goalLine(g) {
+  const goal = settings.goal;
+  if (!(goal && goal >= g.lo && goal <= g.hi)) return "";
+  return `<line x1="${g.L}" x2="${g.W - g.R}" y1="${g.y(goal)}" y2="${g.y(goal)}" stroke="var(--claret)" stroke-dasharray="4 4"/>`;
+}
+
+/** The ± 2 sd band around the trend. */
+function band(pts, g) {
+  if (pts.length <= 1) return "";
+  const up = pts.map((p) => `${g.x(p.time)},${g.y(p.trend + 2 * p.trendSd)}`);
+  const dn = pts.map((p) => `${g.x(p.time)},${g.y(p.trend - 2 * p.trendSd)}`).reverse();
+  return `<polygon points="${up.concat(dn).join(" ")}" style="fill:var(--teal)" opacity=".18"/>`;
+}
+
+function dots(pts, g) {
+  return pts.map((p) => `<circle cx="${g.x(p.time)}" cy="${g.cy(p.weight)}" r="2.8" ${p.outlier ? 'fill="none" stroke="var(--claret)" stroke-width="1.5"' : 'fill="var(--ink)" opacity=".4"'}/>`).join("");
+}
+
+function trendLine(pts, g) {
+  if (pts.length <= 1) return "";
+  return `<polyline points="${pts.map((p) => `${g.x(p.time)},${g.y(p.trend)}`).join(" ")}" fill="none" stroke="var(--tealtx)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`;
+}
+
+function lastDot(pts, g) {
+  const last = pts[pts.length - 1];
+  return `<circle cx="${g.x(last.time)}" cy="${g.y(last.trend)}" r="5" fill="var(--tealtx)"/>`;
+}
+
+// ---------- List ----------
 function renderList(res) {
   $("empty").hidden = items.length > 0;
   const byTime = new Map(res.points.map((p) => [p.time, p]));
   const rows = [...items].reverse().slice(0, shown);
-  $("list").innerHTML = rows.map((m) => {
-    const p = byTime.get(m.t);
-    const d = new Date(m.t);
-    const when = d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }) + " " + d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
-    const sub = p ? (p.outlier ? "outlier, not counted" : `trend ${nf(p.trend)} kg`) : "";
-    const tag = m.src === "hc" ? `<span class="src">${esc(sourceName(m.origin))}</span>` : m.pending ? '<span class="src">syncing…</span>' : "";
-    return `<li class="${p && p.outlier ? "out" : ""}"><div>${esc(when)}${tag}<small>${esc(sub)}</small></div><b>${nf(m.w)}</b><button class="x" data-id="${esc(m.id)}" type="button" aria-label="Delete">×</button></li>`;
-  }).join("");
+  $("list").innerHTML = rows.map((m) => listRow(m, byTime.get(m.t))).join("");
   $("more").hidden = items.length <= shown;
 }
 
-// Toast with undo
-let toastTimer;
-function toast(text, label, fn) {
-  $("toastT").textContent = text; $("toastB").textContent = label || ""; $("toastB").hidden = !label;
-  $("toastB").onclick = () => { $("toast").style.display = "none"; fn && fn(); };
-  $("toast").style.display = "flex"; clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { $("toast").style.display = "none"; }, 5000);
+function listRow(m, p) {
+  const d = new Date(m.t);
+  const when = d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }) + " " + d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  const sub = p ? (p.outlier ? "outlier, not counted" : `trend ${nf(p.trend)} kg`) : "";
+  return `<li class="${p && p.outlier ? "out" : ""}"><div>${esc(when)}${sourceTag(m)}<small>${esc(sub)}</small></div><b>${nf(m.w)}</b><button class="x" data-id="${esc(m.id)}" type="button" aria-label="Delete">×</button></li>`;
 }
 
+function sourceTag(m) {
+  if (m.src === "hc") return `<span class="src">${esc(sourceName(m.origin))}</span>`;
+  return m.pending ? '<span class="src">syncing…</span>' : "";
+}
+
+// ---------- Toast with undo ----------
+let toastTimer;
+const hideToast = () => { $("toast").style.display = "none"; };
+function toast(text, label, fn) {
+  $("toastT").textContent = text; $("toastB").textContent = label || ""; $("toastB").hidden = !label;
+  $("toastB").onclick = () => { hideToast(); fn && fn(); };
+  $("toast").style.display = "flex"; clearTimeout(toastTimer);
+  toastTimer = setTimeout(hideToast, 5000);
+}
+
+// ---------- CSV ----------
 function parseCsv(txt) {
   const out = [];
   for (const raw of txt.split(/\r?\n/)) {
-    const line = raw.trim(); if (!line) continue;
-    const m = line.match(/^"?(\S+?(?:[ T]\d{1,2}:\d{2}(?::\d{2})?)?)"?\s*[,;\t ]\s*"?(\d+(?:[.,]\d+)?)"?/);
-    if (!m) continue;
-    let ds = m[1];
-    const eu = ds.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})(.*)$/);
-    if (eu) ds = `${eu[3]}-${eu[2].padStart(2, "0")}-${eu[1].padStart(2, "0")}${eu[4]}`;
-    if (/^\d{4}-\d{2}-\d{2}$/.test(ds)) ds += "T07:00:00";
-    const t = Date.parse(ds.replace(" ", "T")); const w = num(m[2]);
-    if (Number.isFinite(t) && w > 20 && w < 400) out.push({ id: newId() + out.length, t, w });
+    const m = parseCsvLine(raw.trim());
+    if (m) out.push({ id: newId() + out.length, t: m.t, w: m.w });
   }
   return out;
 }
 
-// Events
-$("t").value = localInputValue(Date.now());
-$("save").addEventListener("click", () => {
+/** "date, weight" (also ; tab or space as separator, and dd/mm/yyyy dates). Null when not valid. */
+function parseCsvLine(line) {
+  if (!line) return null;
+  const m = line.match(/^"?(\S+?(?:[ T]\d{1,2}:\d{2}(?::\d{2})?)?)"?\s*[,;\t ]\s*"?(\d+(?:[.,]\d+)?)"?/);
+  if (!m) return null;
+  const t = Date.parse(normalizeDate(m[1]).replace(" ", "T")); const w = num(m[2]);
+  return Number.isFinite(t) && validWeight(w) ? { t, w } : null;
+}
+
+/** dd/mm/yyyy → yyyy-mm-dd, and a date without time gets 07:00. */
+function normalizeDate(ds) {
+  const eu = ds.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})(.*)$/);
+  if (eu) ds = `${eu[3]}-${eu[2].padStart(2, "0")}-${eu[1].padStart(2, "0")}${eu[4]}`;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(ds)) ds += "T07:00:00";
+  return ds;
+}
+
+function toCsv(points) {
+  return "datum,gewicht_kg,trend_kg\n" + points.map((p) => {
+    const d = new Date(p.time);
+    return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())},${p.weight.toFixed(2)},${p.trend.toFixed(2)}`;
+  }).join("\n");
+}
+
+// ---------- Actions ----------
+function saveWeighIn() {
   const w = num($("w").value);
-  if (!(w > 20 && w < 400)) { toast("Enter a valid weight in kg."); $("w").focus(); return; }
+  if (!validWeight(w)) { toast("Enter a valid weight in kg."); $("w").focus(); return; }
   const t = Date.parse($("t").value) || Date.now();
   const m = { id: newId(), t, w: Math.round(w * 100) / 100, src: "local" };
   if (hcState === "granted") { m.pending = true; Android.hcInsert(m.id, t, m.w); }
-  items.push(m); persist(); render();
-  $("w").value = ""; $("w").blur(); $("t").value = localInputValue(Date.now());
+  items.push(m); commit();
+  resetInput();
   const p = lastRes.points.find((q) => q.time === t);
-  const undo = m.pending ? null : () => { items = items.filter((x) => x.id !== m.id); persist(); render(); };
+  const undo = m.pending ? null : () => { items = items.filter((x) => x.id !== m.id); commit(); };
   toast(p && p.outlier ? `${nf(w)} kg saved, but it counts as an outlier.` : `${nf(w)} kg saved${m.pending ? " to Health Connect" : ""}.`, undo && "Undo", undo);
-});
-$("w").addEventListener("keydown", (e) => { if (e.key === "Enter") $("save").click(); });
-$("w").addEventListener("focus", () => { if (!$("w").value) $("t").value = localInputValue(Date.now()); });
-$("list").addEventListener("click", (e) => {
-  const b = e.target.closest(".x"); if (!b) return;
-  const i = items.findIndex((m) => m.id === b.dataset.id); if (i < 0) return;
+}
+
+function resetInput() {
+  $("w").value = ""; $("w").blur(); $("t").value = localInputValue(Date.now());
+}
+
+function deleteWeighIn(id) {
+  const i = items.findIndex((m) => m.id === id); if (i < 0) return;
   const [m] = items.splice(i, 1);
-  if (m.src === "hc") {
-    if (m.origin === OWN && hcState === "granted") {
-      Android.hcDelete(m.hcId); persist(); render();
-      toast(`Weigh-in of ${nf(m.w)} kg deleted from Health Connect.`, "Undo", () => { Android.hcInsert(newId(), m.t, m.w); });
-    } else {
-      settings.hidden.push(m.hcId); persist(); render();
-      toast(`Hidden. The weigh-in stays in ${sourceName(m.origin)}.`, "Undo", () => { settings.hidden = settings.hidden.filter((h) => h !== m.hcId); items.push(m); persist(); render(); });
-    }
-    return;
-  }
-  persist(); render();
-  toast(`Weigh-in of ${nf(m.w)} kg deleted.`, "Undo", () => { items.push(m); persist(); render(); });
-});
-$("more").addEventListener("click", () => { shown += 50; render(); });
-$("chips").addEventListener("click", (e) => {
-  const b = e.target.closest("button"); if (!b) return;
-  settings.range = +b.dataset.d; persist(); syncChips(); drawChart(lastRes);
-});
-function syncChips() { for (const b of $("chips").children) b.classList.toggle("on", +b.dataset.d === settings.range); }
-$("goal").addEventListener("change", () => { const g = num($("goal").value); settings.goal = g > 20 && g < 400 ? g : null; persist(); render(); });
-$("auto").addEventListener("change", () => { settings.auto = $("auto").checked; persist(); render(); });
-$("imp").addEventListener("click", () => {
+  if (m.src !== "hc") return deleteLocal(m);
+  if (m.origin === OWN && hcState === "granted") deleteFromHealth(m);
+  else hideHealthItem(m);
+}
+
+function deleteLocal(m) {
+  commit();
+  toast(`Weigh-in of ${nf(m.w)} kg deleted.`, "Undo", () => { items.push(m); commit(); });
+}
+
+/** Our own weigh-ins can be deleted from Health Connect itself. */
+function deleteFromHealth(m) {
+  Android.hcDelete(m.hcId); commit();
+  toast(`Weigh-in of ${nf(m.w)} kg deleted from Health Connect.`, "Undo", () => { Android.hcInsert(newId(), m.t, m.w); });
+}
+
+/** Weigh-ins from other apps are only hidden in this app. */
+function hideHealthItem(m) {
+  settings.hidden.push(m.hcId); commit();
+  toast(`Hidden. The weigh-in stays in ${sourceName(m.origin)}.`, "Undo", () => { settings.hidden = settings.hidden.filter((h) => h !== m.hcId); items.push(m); commit(); });
+}
+
+function importCsv() {
   const add = parseCsv($("csv").value);
   if (!add.length) { toast("No weigh-ins found. Expected: date, weight per line."); return; }
   const seen = new Set(items.map((m) => m.t));
   const fresh = add.filter((m) => !seen.has(m.t));
   const before = items.slice();
-  items = items.concat(fresh); persist(); render(); $("csv").value = "";
-  toast(`${fresh.length} weigh-ins imported.`, "Undo", () => { items = before; persist(); render(); });
-});
-$("exp").addEventListener("click", () => {
-  const csv = "datum,gewicht_kg,trend_kg\n" + (lastRes ? lastRes.points : []).map((p) => {
-    const d = new Date(p.time); const pd = (n) => String(n).padStart(2, "0");
-    return `${d.getFullYear()}-${pd(d.getMonth() + 1)}-${pd(d.getDate())} ${pd(d.getHours())}:${pd(d.getMinutes())},${p.weight.toFixed(2)},${p.trend.toFixed(2)}`;
-  }).join("\n");
+  items = items.concat(fresh); commit(); $("csv").value = "";
+  toast(`${fresh.length} weigh-ins imported.`, "Undo", () => { items = before; commit(); });
+}
+
+function exportCsv() {
+  const csv = toCsv(lastRes ? lastRes.points : []);
   if (window.Android) Android.share(csv);
   else navigator.clipboard?.writeText(csv).then(() => toast("CSV copied."), () => toast("Copying failed."));
-});
-$("wipe").addEventListener("click", () => {
+}
+
+/** Deletes the weigh-ins entered in the app; those from Health Connect stay. */
+function wipeLocal() {
   const local = items.filter((m) => m.src !== "hc");
   if (!local.length) { toast(items.length ? "Delete Health Connect weigh-ins in Health Connect itself." : "There are no weigh-ins."); return; }
-  const before = items.slice(); items = items.filter((m) => m.src === "hc"); persist(); render();
-  toast(items.length ? "Weigh-ins in the app deleted. Those from Health Connect stay." : "All weigh-ins deleted.", "Undo", () => { items = before; persist(); render(); });
-});
-window.onBack = () => { if ($("toast").style.display === "flex") { $("toast").style.display = "none"; return true; } return false; };
+  const before = items.slice(); items = items.filter((m) => m.src === "hc"); commit();
+  toast(items.length ? "Weigh-ins in the app deleted. Those from Health Connect stay." : "All weigh-ins deleted.", "Undo", () => { items = before; commit(); });
+}
+
+function selectRange(e) {
+  const b = e.target.closest("button"); if (!b) return;
+  settings.range = +b.dataset.d; persist(); syncChips(); drawChart(lastRes);
+}
+function syncChips() { for (const b of $("chips").children) b.classList.toggle("on", +b.dataset.d === settings.range); }
+
+function setGoal() { const g = num($("goal").value); settings.goal = validWeight(g) ? g : null; commit(); }
+
+function bindEvents() {
+  $("save").addEventListener("click", saveWeighIn);
+  $("w").addEventListener("keydown", (e) => { if (e.key === "Enter") $("save").click(); });
+  $("w").addEventListener("focus", () => { if (!$("w").value) $("t").value = localInputValue(Date.now()); });
+  $("list").addEventListener("click", (e) => { const b = e.target.closest(".x"); if (b) deleteWeighIn(b.dataset.id); });
+  $("more").addEventListener("click", () => { shown += 50; render(); });
+  $("chips").addEventListener("click", selectRange);
+  $("goal").addEventListener("change", setGoal);
+  $("auto").addEventListener("change", () => { settings.auto = $("auto").checked; commit(); });
+  $("imp").addEventListener("click", importCsv);
+  $("exp").addEventListener("click", exportCsv);
+  $("wipe").addEventListener("click", wipeLocal);
+  $("hcBtn").addEventListener("click", hcConnect);
+  $("hcOpen").addEventListener("click", () => Android.hcOpenSettings && Android.hcOpenSettings());
+  $("sync").addEventListener("click", hcSync);
+}
+window.onBack = () => { if ($("toast").style.display === "flex") { hideToast(); return true; } return false; };
 
 // ---------- Health Connect (Google Health) ----------
 const OWN = "com.weightlogger.app";
 const SOURCES = { "com.google.android.apps.fitness": "Google Fit", "com.fitbit.FitbitMobile": "Fitbit", "com.google.android.apps.healthdata": "Health Connect", "com.sec.android.app.shealth": "Samsung Health", "com.withings.wiscale2": "Withings", "com.huawei.health": "Huawei Health", "com.xiaomi.wearable": "Mi Fitness", "com.mi.health": "Zepp Life", "com.renpho.health": "Renpho", "com.eufylife.smarthome": "eufy", "com.garmin.android.apps.connectmobile": "Garmin", "com.myfitnesspal.android": "MyFitnessPal" };
 SOURCES[OWN] = "this app";
 const sourceName = (pkg) => SOURCES[pkg] || (pkg ? pkg.split(".").slice(-1)[0] : "Health Connect");
-let hcState = window.Android && Android.hcStatus ? Android.hcStatus() : "unsupported";
+const readHcStatus = () => (window.Android && Android.hcStatus ? Android.hcStatus() : null);
+let hcState = readHcStatus() || "unsupported";
 let syncing = false, justInserted = 0;
+const hcConnected = () => hcState === "granted" || hcState === "readonly";
 
 function hcRender() {
-  const on = hcState === "granted" || hcState === "readonly";
+  const on = hcConnected();
   $("hcCard").hidden = on || hcState === "unsupported";
   $("sync").hidden = !on;
   $("hcSet").hidden = hcState === "unsupported";
-  if (hcState === "denied" && settings.askedHc) {
-    $("hcTitle").textContent = "Access to Health Connect denied";
-    $("hcText").textContent = "Allow the app to read and save your weight in the Health Connect settings.";
-    $("hcBtn").textContent = "Open settings";
-  }
-  const when = settings.lastSync ? new Date(settings.lastSync).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) : null;
-  $("hcNote").textContent = hcState === "unsupported"
-    ? "Your weigh-ins stay on this device. The Google Health connection needs Android 14 or later."
-    : on ? `Connected to Health Connect${when ? `, last synced at ${when}` : ""}. ${hcState === "readonly" ? "Read only: new weigh-ins stay in the app." : "New weigh-ins are also saved to Health Connect."}`
-    : "Your weigh-ins stay on this device until you connect to Health Connect.";
+  if (hcState === "denied" && settings.askedHc) renderHcDenied();
+  $("hcNote").textContent = hcNoteText(on);
   $("sync").textContent = syncing ? "Syncing…" : "↻ Sync";
 }
 
+function renderHcDenied() {
+  $("hcTitle").textContent = "Access to Health Connect denied";
+  $("hcText").textContent = "Allow the app to read and save your weight in the Health Connect settings.";
+  $("hcBtn").textContent = "Open settings";
+}
+
+function hcNoteText(on) {
+  if (hcState === "unsupported") return "Your weigh-ins stay on this device. The Google Health connection needs Android 14 or later.";
+  if (!on) return "Your weigh-ins stay on this device until you connect to Health Connect.";
+  const when = settings.lastSync ? new Date(settings.lastSync).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) : null;
+  return `Connected to Health Connect${when ? `, last synced at ${when}` : ""}. ${hcState === "readonly" ? "Read only: new weigh-ins stay in the app." : "New weigh-ins are also saved to Health Connect."}`;
+}
+
 function hcSync() {
-  if (!(hcState === "granted" || hcState === "readonly") || syncing) return;
+  if (!hcConnected() || syncing) return;
   syncing = true; hcRender(); Android.hcSync();
+}
+
+function hcConnect() {
+  if (hcState === "denied" && settings.askedHc) { Android.hcOpenSettings(); return; }
+  settings.askedHc = true; persist(); Android.hcConnect();
+}
+
+/** Health Connect records → list items, without the ones hidden by the user. */
+function toHealthItems(list) {
+  const hidden = new Set(settings.hidden);
+  return list.filter((r) => !hidden.has(r.id) && validWeight(r.w))
+    .map((r) => ({ id: "hc:" + r.id, hcId: r.id, t: r.t, w: Math.round(r.w * 100) / 100, src: "hc", origin: r.origin }));
+}
+
+/** Local weigh-ins, minus those already in Health Connect (same weight within 30 minutes). */
+function localNotInHealth(hc) {
+  return items.filter((m) => m.src !== "hc" && !hc.some((h) => Math.abs(h.t - m.t) < 30 * 60000 && Math.abs(h.w - m.w) < 0.11));
 }
 
 window.onHealthData = (list) => {
   syncing = false;
-  const hidden = new Set(settings.hidden);
-  const hc = list.filter((r) => !hidden.has(r.id) && r.w > 20 && r.w < 400)
-    .map((r) => ({ id: "hc:" + r.id, hcId: r.id, t: r.t, w: Math.round(r.w * 100) / 100, src: "hc", origin: r.origin }));
-  // Don't show local weigh-ins twice when they are already in Health Connect.
-  const local = items.filter((m) => m.src !== "hc" && !hc.some((h) => Math.abs(h.t - m.t) < 30 * 60000 && Math.abs(h.w - m.w) < 0.11));
+  const hc = toHealthItems(list);
   const before = items.filter((m) => m.src === "hc").length;
-  items = local.concat(hc);
+  items = localNotInHealth(hc).concat(hc);
   settings.lastSync = Date.now(); persist(); render(); hcRender();
   const added = hc.length - before - justInserted; justInserted = 0;
   if (added > 0) toast(`${added} new ${added === 1 ? "weigh-in" : "weigh-ins"} from Health Connect.`);
 };
 window.onHealthError = (msg) => { syncing = false; hcRender(); toast(msg); };
-window.onHealthStatus = (st) => { hcState = st; hcRender(); if (st === "granted" || st === "readonly") hcSync(); else toast("No access to your weight in Health Connect."); };
+window.onHealthStatus = (st) => { hcState = st; hcRender(); if (hcConnected()) hcSync(); else toast("No access to your weight in Health Connect."); };
 window.onHealthInserted = (localId, ok) => {
   const m = items.find((x) => x.id === localId);
   if (m) delete m.pending;
-  if (!ok) { persist(); render(); toast("Saving to Health Connect failed. The weigh-in is kept in the app."); return; }
+  if (!ok) { commit(); toast("Saving to Health Connect failed. The weigh-in is kept in the app."); return; }
   justInserted++; hcSync();
 };
 window.onHealthDeleted = (id, ok) => { if (!ok) { toast("Deleting from Health Connect failed."); } hcSync(); };
-window.onAppResume = () => { const st = window.Android && Android.hcStatus ? Android.hcStatus() : hcState; if (st !== hcState) { hcState = st; hcRender(); } hcSync(); };
+window.onAppResume = () => { applyThemeColors(); const st = readHcStatus() || hcState; if (st !== hcState) { hcState = st; hcRender(); } hcSync(); };
 
-$("hcBtn").addEventListener("click", () => {
-  if (hcState === "denied" && settings.askedHc) { Android.hcOpenSettings(); return; }
-  settings.askedHc = true; persist(); Android.hcConnect();
-});
-$("hcOpen").addEventListener("click", () => Android.hcOpenSettings && Android.hcOpenSettings());
-$("sync").addEventListener("click", hcSync);
-hcRender();
-hcSync();
+// ---------- Theme colors (Material You, Android 12+) ----------
+const darkQuery = matchMedia("(prefers-color-scheme: dark)");
 
-$("goal").value = settings.goal ? nf(settings.goal) : "";
-$("auto").checked = settings.auto;
-syncChips();
-const lastW = items.length ? [...items].sort((a, b) => a.t - b.t).pop().w : null;
-if (lastW) $("w").placeholder = nf(lastW);
-const ro = new ResizeObserver(() => lastRes && drawChart(lastRes)); ro.observe($("chart"));
-render();
+/** The device's accent shades, or null in a browser and below Android 12. */
+function readThemeColors() {
+  try { return window.Android && Android.themeColors ? JSON.parse(Android.themeColors()) : null; } catch (e) { return null; }
+}
+
+/** Which shade goes where: dark shades behind white text, light shades on a black background. */
+function themeVars(c, dark) {
+  return dark
+    ? { "--teal": c.a700, "--tealtx": c.a200, "--header": c.a800, "--toastlink": c.a200 }
+    : { "--teal": c.a600, "--tealtx": c.a600, "--header": c.a600, "--toastlink": c.a200 };
+}
+
+function applyThemeColors() {
+  const c = readThemeColors(); if (!c) return;
+  const vars = themeVars(c, darkQuery.matches);
+  for (const k in vars) document.documentElement.style.setProperty(k, vars[k]);
+}
+
+// ---------- Start ----------
+function fillSettings() {
+  $("goal").value = settings.goal ? nf(settings.goal) : "";
+  $("auto").checked = settings.auto;
+  syncChips();
+  const lastW = items.length ? [...items].sort((a, b) => a.t - b.t).pop().w : null;
+  if (lastW) $("w").placeholder = nf(lastW);
+}
+
+function start() {
+  applyThemeColors();
+  darkQuery.addEventListener("change", applyThemeColors);
+  $("t").value = localInputValue(Date.now());
+  bindEvents();
+  hcRender();
+  hcSync();
+  fillSettings();
+  new ResizeObserver(() => lastRes && drawChart(lastRes)).observe($("chart"));
+  render();
+}
+start();
 }
 </script>
 </body>

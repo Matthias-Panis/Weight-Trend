@@ -55,35 +55,17 @@ final class HealthSync {
     }
 
     private void readPage(final JSONArray acc, long token) {
-        TimeInstantRangeFilter range = new TimeInstantRangeFilter.Builder()
-                .setStartTime(Instant.ofEpochMilli(0))
-                .setEndTime(Instant.now().plusSeconds(86400))
-                .build();
-        ReadRecordsRequestUsingFilters.Builder<WeightRecord> b =
-                new ReadRecordsRequestUsingFilters.Builder<WeightRecord>(WeightRecord.class)
-                        .setTimeRangeFilter(range)
-                        .setPageSize(5000);
-        if (token != -1) b.setPageToken(token);
-        hcm.readRecords(b.build(), exec,
+        hcm.readRecords(readRequest(token), exec,
                 new OutcomeReceiver<ReadRecordsResponse<WeightRecord>, HealthConnectException>() {
                     @Override
                     public void onResult(ReadRecordsResponse<WeightRecord> res) {
                         try {
-                            for (WeightRecord r : res.getRecords()) {
-                                JSONObject o = new JSONObject();
-                                o.put("id", r.getMetadata().getId());
-                                o.put("t", r.getTime().toEpochMilli());
-                                o.put("w", r.getWeight().getInGrams() / 1000.0);
-                                o.put("origin", r.getMetadata().getDataOrigin().getPackageName());
-                                acc.put(o);
-                            }
+                            appendRecords(acc, res.getRecords());
                         } catch (Exception e) {
                             error("Reading failed: " + e.getMessage());
                             return;
                         }
-                        long next = res.getNextPageToken();
-                        if (next != -1 && acc.length() < 100000) readPage(acc, next);
-                        else js.call("window.onHealthData && window.onHealthData(" + acc.toString() + ")");
+                        readNextOrDeliver(acc, res.getNextPageToken());
                     }
 
                     @Override
@@ -93,45 +75,78 @@ final class HealthSync {
                 });
     }
 
+    /** All weight records up to tomorrow, 5000 per page; token -1 means the first page. */
+    private static ReadRecordsRequestUsingFilters<WeightRecord> readRequest(long token) {
+        TimeInstantRangeFilter range = new TimeInstantRangeFilter.Builder()
+                .setStartTime(Instant.ofEpochMilli(0))
+                .setEndTime(Instant.now().plusSeconds(86400))
+                .build();
+        ReadRecordsRequestUsingFilters.Builder<WeightRecord> b =
+                new ReadRecordsRequestUsingFilters.Builder<WeightRecord>(WeightRecord.class)
+                        .setTimeRangeFilter(range)
+                        .setPageSize(5000);
+        if (token != -1) b.setPageToken(token);
+        return b.build();
+    }
+
+    private static void appendRecords(JSONArray acc, List<WeightRecord> records) throws Exception {
+        for (WeightRecord r : records) acc.put(toJson(r));
+    }
+
+    private static JSONObject toJson(WeightRecord r) throws Exception {
+        JSONObject o = new JSONObject();
+        o.put("id", r.getMetadata().getId());
+        o.put("t", r.getTime().toEpochMilli());
+        o.put("w", r.getWeight().getInGrams() / 1000.0);
+        o.put("origin", r.getMetadata().getDataOrigin().getPackageName());
+        return o;
+    }
+
+    /** Fetch the next page, or hand everything to the page when done (at most ~100,000 records). */
+    private void readNextOrDeliver(JSONArray acc, long next) {
+        if (next != -1 && acc.length() < 100000) readPage(acc, next);
+        else js.call("window.onHealthData && window.onHealthData(" + acc.toString() + ")");
+    }
+
     void insert(final String localId, long timeMs, double kg) {
         if (!available() || !canWrite()) {
-            js.call("window.onHealthInserted && window.onHealthInserted(" + JSONObject.quote(localId) + ", false)");
+            reply("onHealthInserted", localId, false);
             return;
         }
-        WeightRecord rec = new WeightRecord.Builder(new Metadata.Builder().build(),
-                Instant.ofEpochMilli(timeMs), Mass.fromGrams(kg * 1000.0)).build();
         List<Record> list = new ArrayList<Record>();
-        list.add(rec);
+        list.add(weightRecord(timeMs, kg));
         hcm.insertRecords(list, exec, new OutcomeReceiver<InsertRecordsResponse, HealthConnectException>() {
             @Override
-            public void onResult(InsertRecordsResponse res) {
-                js.call("window.onHealthInserted && window.onHealthInserted(" + JSONObject.quote(localId) + ", true)");
-            }
+            public void onResult(InsertRecordsResponse res) { reply("onHealthInserted", localId, true); }
 
             @Override
-            public void onError(HealthConnectException e) {
-                js.call("window.onHealthInserted && window.onHealthInserted(" + JSONObject.quote(localId) + ", false)");
-            }
+            public void onError(HealthConnectException e) { reply("onHealthInserted", localId, false); }
         });
+    }
+
+    private static WeightRecord weightRecord(long timeMs, double kg) {
+        return new WeightRecord.Builder(new Metadata.Builder().build(),
+                Instant.ofEpochMilli(timeMs), Mass.fromGrams(kg * 1000.0)).build();
     }
 
     void delete(final String id) {
         if (!available() || !canWrite()) {
-            js.call("window.onHealthDeleted && window.onHealthDeleted(" + JSONObject.quote(id) + ", false)");
+            reply("onHealthDeleted", id, false);
             return;
         }
         List<RecordIdFilter> ids = Collections.singletonList(RecordIdFilter.fromId(WeightRecord.class, id));
         hcm.deleteRecords(ids, exec, new OutcomeReceiver<Void, HealthConnectException>() {
             @Override
-            public void onResult(Void v) {
-                js.call("window.onHealthDeleted && window.onHealthDeleted(" + JSONObject.quote(id) + ", true)");
-            }
+            public void onResult(Void v) { reply("onHealthDeleted", id, true); }
 
             @Override
-            public void onError(HealthConnectException e) {
-                js.call("window.onHealthDeleted && window.onHealthDeleted(" + JSONObject.quote(id) + ", false)");
-            }
+            public void onError(HealthConnectException e) { reply("onHealthDeleted", id, false); }
         });
+    }
+
+    /** Calls window.<callback>(id, ok) in the page, if the page defines it. */
+    private void reply(String callback, String id, boolean ok) {
+        js.call("window." + callback + " && window." + callback + "(" + JSONObject.quote(id) + ", " + ok + ")");
     }
 
     private void error(String msg) {

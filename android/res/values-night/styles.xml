@@ -2,8 +2,8 @@
 <resources>
   <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
     <item name="android:statusBarColor">#0A5A62</item>
-    <item name="android:navigationBarColor">#17110F</item>
+    <item name="android:navigationBarColor">#000000</item>
     <item name="android:windowBackground">@color/bg</item>
   </style>
-  <color name="bg">#17110F</color>
+  <color name="bg">#000000</color>
 </resources>

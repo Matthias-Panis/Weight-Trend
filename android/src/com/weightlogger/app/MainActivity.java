@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
@@ -23,31 +24,56 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        if (Build.VERSION.SDK_INT >= 34) {
-            health = new HealthSync(this, new HealthSync.Js() {
-                @Override
-                public void call(String script) { runJs(script); }
-            });
-        }
-        web = new WebView(this);
-        web.setBackgroundColor(Color.TRANSPARENT);
-        WebSettings s = web.getSettings();
+        applySystemBars();
+        health = createHealthSync();
+        web = createWebView();
+        setContentView(web);
+        web.loadUrl("file:///android_asset/index.html");
+    }
+
+    private HealthSync createHealthSync() {
+        if (Build.VERSION.SDK_INT < 34) return null;
+        return new HealthSync(this, new HealthSync.Js() {
+            @Override
+            public void call(String script) { runJs(script); }
+        });
+    }
+
+    private WebView createWebView() {
+        WebView w = new WebView(this);
+        w.setBackgroundColor(Color.TRANSPARENT);
+        configure(w.getSettings());
+        w.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView view, String url) { pageReady = true; }
+        });
+        w.addJavascriptInterface(new Bridge(), "Android");
+        return w;
+    }
+
+    private static void configure(WebSettings s) {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setAllowFileAccess(true);
         s.setTextZoom(100);
-        web.setWebViewClient(new WebViewClient() {
-            @Override
-            public void onPageFinished(WebView view, String url) { pageReady = true; }
-        });
-        web.addJavascriptInterface(new Bridge(), "Android");
-        setContentView(web);
-        web.loadUrl("file:///android_asset/index.html");
+    }
+
+    /** Status bar in the header color, navigation bar in the page background. */
+    private void applySystemBars() {
+        getWindow().setStatusBarColor(ThemeColors.header(this));
+        getWindow().setNavigationBarColor(ThemeColors.isDark(this) ? Color.BLACK : Color.parseColor("#FFF7F4"));
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration config) {
+        super.onConfigurationChanged(config);
+        applySystemBars(); // light/dark switched without restarting the activity
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        applySystemBars();
         // Sync again when returning to the app (the page syncs by itself on load).
         if (pageReady) runJs("window.onAppResume && window.onAppResume()");
     }
@@ -60,9 +86,11 @@ public class MainActivity extends Activity {
     }
 
     String healthStatus() {
-        if (health == null || !health.available()) return "unsupported";
+        if (!healthAvailable()) return "unsupported";
         return health.canRead() ? (health.canWrite() ? "granted" : "readonly") : "denied";
     }
+
+    private boolean healthAvailable() { return health != null && health.available(); }
 
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
@@ -80,6 +108,29 @@ public class MainActivity extends Activity {
         });
     }
 
+    // ---------- Actions started from the page (always on the UI thread) ----------
+
+    private void shareText(String text) {
+        Intent i = new Intent(Intent.ACTION_SEND);
+        i.setType("text/plain");
+        i.putExtra(Intent.EXTRA_SUBJECT, "Weigh-ins");
+        i.putExtra(Intent.EXTRA_TEXT, text);
+        startActivity(Intent.createChooser(i, "Export weigh-ins"));
+    }
+
+    private void requestHealthAccess() {
+        requestPermissions(new String[]{HealthSync.READ, HealthSync.WRITE}, REQ_HEALTH);
+    }
+
+    private void openHealthSettings() {
+        try {
+            startActivity(new Intent("android.health.connect.action.HEALTH_HOME_SETTINGS"));
+        } catch (ActivityNotFoundException e) {
+            runJs("window.onHealthError && window.onHealthError('Health Connect settings not found.')");
+        }
+    }
+
+    /** JavaScript interface: calls arrive on a background thread, so work is posted to the UI thread. */
     class Bridge {
         private final SharedPreferences prefs = getSharedPreferences("data", Context.MODE_PRIVATE);
 
@@ -93,27 +144,22 @@ public class MainActivity extends Activity {
         public void share(final String text) {
             runOnUiThread(new Runnable() {
                 @Override
-                public void run() {
-                    Intent i = new Intent(Intent.ACTION_SEND);
-                    i.setType("text/plain");
-                    i.putExtra(Intent.EXTRA_SUBJECT, "Weigh-ins");
-                    i.putExtra(Intent.EXTRA_TEXT, text);
-                    startActivity(Intent.createChooser(i, "Export weigh-ins"));
-                }
+                public void run() { shareText(text); }
             });
         }
+
+        @JavascriptInterface
+        public String themeColors() { return ThemeColors.json(MainActivity.this); }
 
         @JavascriptInterface
         public String hcStatus() { return healthStatus(); }
 
         @JavascriptInterface
         public void hcConnect() {
-            if (health == null || !health.available()) return;
+            if (!healthAvailable()) return;
             runOnUiThread(new Runnable() {
                 @Override
-                public void run() {
-                    requestPermissions(new String[]{HealthSync.READ, HealthSync.WRITE}, REQ_HEALTH);
-                }
+                public void run() { requestHealthAccess(); }
             });
         }
 
@@ -121,13 +167,7 @@ public class MainActivity extends Activity {
         public void hcOpenSettings() {
             runOnUiThread(new Runnable() {
                 @Override
-                public void run() {
-                    try {
-                        startActivity(new Intent("android.health.connect.action.HEALTH_HOME_SETTINGS"));
-                    } catch (ActivityNotFoundException e) {
-                        runJs("window.onHealthError && window.onHealthError('Health Connect settings not found.')");
-                    }
-                }
+                public void run() { openHealthSettings(); }
             });
         }
 
