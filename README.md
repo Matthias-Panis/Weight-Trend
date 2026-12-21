@@ -65,17 +65,27 @@ days it follows every swing.
 - **Health Connect** (Android 14 and later): tap *Connect*, allow access, and all your weight records
   come in. The app syncs again whenever you open it, and weigh-ins you enter are saved to Health
   Connect too. On Android 13 and older the app works with local data only.
-- Follows the system light or dark theme.
+- Follows the system light or dark theme. Settings › Colors: *Colorful* (a color per tile, with the
+  phone's own Material You color as the main one) or *Android* (Material You only).
+- **Better Health**: the trend weight, pace and averaging method are shared with the Better Health
+  app for its Home tile, through a content provider that only answers Better Health signed with its
+  own key. Tapping the tile there opens this app.
 
 ### Building the APK
 
-The build uses the Android command-line tools directly, without Gradle:
+The build uses the Android command-line tools directly, without Gradle.
+
+On Windows with an Android SDK (build-tools and platform 34 or newer) and a JDK, `npm run apk`
+builds and signs with the key in `~/keys/weight-trend/` (or `KEYSTORE` and `KEYSTORE_PASS_FILE`);
+`npm run apk:install` also installs it with adb.
+
+On Debian or Ubuntu:
 
 ```sh
 sudo apt-get install android-sdk-platform-23 android-sdk-build-tools apksigner zipalign dalvik-exchange
 # compile-only framework jar with the Android 14+ Health Connect APIs (Maven Central):
 curl -LO https://repo1.maven.org/maven2/org/robolectric/android-all/15-robolectric-14663667-2/android-all-15-robolectric-14663667-2.jar
-ANDROID_ALL_JAR=$PWD/android-all-15-robolectric-14663667-2.jar KEYSTORE_PASS=... npm run apk
+ANDROID_ALL_JAR=$PWD/android-all-15-robolectric-14663667-2.jar KEYSTORE_PASS=... bash android/build.sh
 ```
 
 The signed APK lands in `android/build/`. Keep using the same keystore (not in this repo), or

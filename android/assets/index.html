@@ -321,6 +321,12 @@ body.kb #tabbar{display:none} /* the keyboard is open: give the field the room *
   #toast{background:#1c1c1c;border:1px solid var(--line)}
   #tabbar{background:rgba(24,24,24,.88);border-color:#2a2a2a}
 }
+/* Colorful (Settings › Colors): the phone's colors for the app, plus a color of its own per tile. Android: only the phone's colors. */
+:root{--c-pace:#7a4fd6;--c-soon:#d9711a;--c-goal:#2b9a4b}
+@media(prefers-color-scheme:dark){:root{--c-pace:#b39dff;--c-soon:#ffa552;--c-goal:#5fd38a}}
+[data-theme="color"] .tile.c-pace{--tealtx:var(--c-pace);--soft:color-mix(in srgb,var(--c-pace) 14%,transparent)}
+[data-theme="color"] .tile.c-soon{--tealtx:var(--c-soon);--soft:color-mix(in srgb,var(--c-soon) 14%,transparent)}
+[data-theme="color"] .tile.c-goal{--tealtx:var(--c-goal);--soft:color-mix(in srgb,var(--c-goal) 14%,transparent)}
 </style>
 </head>
 <body>
@@ -350,9 +356,9 @@ body.kb #tabbar{display:none} /* the keyboard is open: give the field the room *
 </section>
   <div class="tiles" id="tiles" hidden>
     <h2 class="sh">Where you're heading</h2>
-    <div class="tile"><small class="tk"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7l6 6 4-4 8 8M21 11v6h-6"/></svg></i><span>Pace</span></small><b id="pace"></b><span class="hzone" id="hZone"></span></div>
-    <div class="tile"><small class="tk"><i aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></i><span>In 30 days</span></small><b id="h30"></b><span id="h30S"></span></div>
-    <button class="tile" id="goalTile" type="button"><small class="tk"><i aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg></i><span id="fcL"></span></small><b id="fc"></b><span class="gb" id="gb" role="progressbar" aria-label="Progress to your goal" aria-valuemin="0" aria-valuemax="100" hidden><i id="gbFill"></i></span><span id="fcSub"></span></button>
+    <div class="tile c-pace"><small class="tk"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7l6 6 4-4 8 8M21 11v6h-6"/></svg></i><span>Pace</span></small><b id="pace"></b><span class="hzone" id="hZone"></span></div>
+    <div class="tile c-soon"><small class="tk"><i aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></i><span>In 30 days</span></small><b id="h30"></b><span id="h30S"></span></div>
+    <button class="tile c-goal" id="goalTile" type="button"><small class="tk"><i aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg></i><span id="fcL"></span></small><b id="fc"></b><span class="gb" id="gb" role="progressbar" aria-label="Progress to your goal" aria-valuemin="0" aria-valuemax="100" hidden><i id="gbFill"></i></span><span id="fcSub"></span></button>
   </div>
 
 <section id="changesCard" hidden>
@@ -369,6 +375,9 @@ body.kb #tabbar{display:none} /* the keyboard is open: give the field the room *
     <button class="nav" data-page="data" type="button"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Import and export</button>
     <button class="nav" data-page="debug" type="button"><svg viewBox="0 0 24 24"><path d="M9 7h6a3 3 0 0 1 3 3v4a6 6 0 0 1-12 0v-4a3 3 0 0 1 3-3zM9 7a3 3 0 0 1 6 0M12 12v8M3 13h3M18 13h3M4 7l2.5 2M20 7l-2.5 2M4 20l2.5-2.5M20 20l-2.5-2.5"/></svg>Debug</button>
   </section>
+  <section><h2>Colors</h2>
+    <div class="chips" id="themeChips" style="margin:8px 0 0"><button type="button" data-theme-pick="color">Colorful</button><button type="button" data-theme-pick="android">Android</button></div>
+    <p class="note" style="margin:8px 2px 0">Both follow your phone's colors. Colorful also gives each tile a color of its own.</p></section>
   <section><div class="brand"><div><b>Weight trend</b><span id="aboutText">Your weigh-ins stay on this device.</span></div></div></section>
 </div>
 
@@ -668,6 +677,18 @@ function renderHeader(res, data, p) {
   const why = goal && !maint && days === null ? renderGoalWhyNoDate(goal, last) : "";
   if (!maint) renderGoalBar(pts, last, goal);
   if (why) $("fcSub").textContent += ` · ${why}`;
+  shareTrend(pts, last);
+}
+
+/**
+ * Keeps the trend as shown here for the Better Health app (TrendProvider hands it only to that app),
+ * so its Home tile shows exactly this number, with these settings.
+ */
+function shareTrend(pts, last) {
+  if (!window.Android || !Android.save) return;
+  const t = { kg: Math.round(last.trend * 100) / 100, pace: pts.length >= 3 ? Math.round(last.slopePerWeek * 1000) / 1000 : null,
+    time: last.time, method: settings.method, saved: Date.now() };
+  try { Android.save("sharedTrend", JSON.stringify(t)); } catch (e) { /* only for Better Health */ }
 }
 function headerNote(text) { $("hNote").textContent = text; $("hNote").hidden = !text; }
 
@@ -2639,9 +2660,24 @@ function themeVars(c, dark) {
 }
 
 function applyThemeColors() {
+  const root = document.documentElement, colorful = settings.theme !== "android";
+  root.dataset.theme = colorful ? "color" : "android";
+  syncThemeChips();
   const c = readThemeColors(); if (!c) return;
   const vars = themeVars(c, darkQuery.matches);
-  for (const k in vars) document.documentElement.style.setProperty(k, vars[k]);
+  for (const k in vars) root.style.setProperty(k, vars[k]);
+}
+
+/** Settings › Colors: mark the chosen theme. */
+function syncThemeChips() {
+  const t = settings.theme === "android" ? "android" : "color";
+  for (const b of document.querySelectorAll("[data-theme-pick]")) b.classList.toggle("on", b.dataset.themePick === t);
+}
+
+function bindThemeChips() {
+  for (const b of document.querySelectorAll("[data-theme-pick]")) {
+    b.addEventListener("click", () => { settings.theme = b.dataset.themePick; persist(); applyThemeColors(); if (lastRes) render(); });
+  }
 }
 
 // ---------- Start ----------
@@ -2694,6 +2730,7 @@ function start() {
   enhanceRanges();
   buildShareSheet();
   applyThemeColors();
+  bindThemeChips();
   darkQuery.addEventListener("change", applyThemeColors);
   $("t").value = localInputValue(Date.now());
   bindEvents();
