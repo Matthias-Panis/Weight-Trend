@@ -36,7 +36,7 @@ section.flat .chips{margin:6px 0 0}
 .hbtns{display:flex;gap:8px}
 .hbtn{display:flex;align-items:center;justify-content:center;width:40px;height:40px;padding:0;border:0;border-radius:50%;background:var(--soft);color:var(--tealtx)}
 .hbtn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-#sync.busy svg{animation:spin .9s linear infinite}
+#sync.busy svg{animation:spin calc(.9s*var(--anim,1)) linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 /* The weight: compact, with this week's change next to it; tap for what the number means */
 #hero{display:block;margin:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -60,7 +60,7 @@ section.flat .chips{margin:6px 0 0}
 .tile b small{display:inline;font-size:13px;font-weight:500;color:var(--tealtx)}
 .tile > span{display:block;font-size:12.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* Four tiles: an icon and a label, the number, and one line on what it means */
-#goalTile{grid-column:1/-1}
+#goalTile,#fatTile{grid-column:1/-1}
 button.tile{display:block;width:100%;border:0;font:inherit;text-align:left;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .tile .tk{display:flex;align-items:center;gap:7px}
 .tile .tk i{flex:none;width:24px;height:24px;border-radius:8px;background:var(--soft);color:var(--tealtx);display:inline-flex;align-items:center;justify-content:center}
@@ -72,8 +72,8 @@ button.tile{display:block;width:100%;border:0;font:inherit;text-align:left;color
 /* progress to your goal, inside the Goal tile */
 .gb{display:block;height:6px;margin:3px 0 7px;border-radius:3px;background:var(--soft);overflow:hidden}
 .gb.range{position:relative;overflow:visible;background:linear-gradient(90deg,var(--soft) 25%,color-mix(in srgb,var(--ok) 40%,transparent) 25% 75%,var(--soft) 75%)}
-.gb.range i{position:absolute;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--ink);box-shadow:0 0 0 2px var(--card);transition:left .4s cubic-bezier(.2,.8,.2,1)}
-.gb i{display:block;height:100%;width:0;border-radius:3px;background:var(--tealtx);transition:width .4s cubic-bezier(.2,.8,.2,1)}
+.gb.range i{position:absolute;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--ink);box-shadow:0 0 0 2px var(--card);transition:left calc(.4s*var(--anim,1)) cubic-bezier(.2,.8,.2,1)}
+.gb i{display:block;height:100%;width:0;border-radius:3px;background:var(--tealtx);transition:width calc(.4s*var(--anim,1)) cubic-bezier(.2,.8,.2,1)}
 
 /* Cards */
 section{background:var(--card);margin:14px 12px;border-radius:var(--r);padding:18px;box-shadow:var(--shadow)}
@@ -81,7 +81,7 @@ h2{font-size:16px;font-weight:700;margin:0 0 12px;letter-spacing:.1px}
 .note{font-size:13px;line-height:1.45;color:var(--mute);margin:6px 0 0}
 
 /* New weigh-in */
-input,textarea,select{font:inherit;font-size:16px;width:100%;min-height:50px;padding:10px 14px;border:1.5px solid transparent;border-radius:14px;background:var(--field);color:var(--ink);outline:none;transition:border-color .15s,background .15s}
+input,textarea,select{font:inherit;font-size:16px;width:100%;min-height:50px;padding:10px 14px;border:1.5px solid transparent;border-radius:14px;background:var(--field);color:var(--ink);outline:none;transition:border-color calc(.15s*var(--anim,1)),background calc(.15s*var(--anim,1))}
 input:focus,textarea:focus,select:focus{border-color:var(--teal);background:var(--card)}
 select{appearance:none;-webkit-appearance:none;padding-right:40px;background-image:linear-gradient(45deg,transparent 50%,var(--mute) 50%),linear-gradient(135deg,var(--mute) 50%,transparent 50%);background-position:calc(100% - 20px) 50%,calc(100% - 15px) 50%;background-size:5px 5px;background-repeat:no-repeat}
 textarea{line-height:1.5;resize:vertical}
@@ -90,18 +90,18 @@ textarea{line-height:1.5;resize:vertical}
 /* Sliders, Material 3 Expressive: thick track with a gap around a bar-shaped handle */
 input[type=range]{-webkit-appearance:none;appearance:none;display:block;width:100%;height:44px;min-height:0;margin:0;padding:0;border:0;background:none;outline:none;--p:50%;--active:var(--tealtx);--track:rgba(13,118,128,.2);cursor:pointer;touch-action:pan-y}
 input[type=range]::-webkit-slider-runnable-track{height:16px;border-radius:8px;background:linear-gradient(90deg,var(--active) 0 calc(var(--p) - 6px),transparent calc(var(--p) - 6px) calc(var(--p) + 6px),var(--track) calc(var(--p) + 6px) 100%)}
-input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:4px;height:40px;margin-top:-12px;border-radius:2px;background:var(--active);transition:width .1s}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:4px;height:40px;margin-top:-12px;border-radius:2px;background:var(--active);transition:width calc(.1s*var(--anim,1))}
 input[type=range]:active::-webkit-slider-thumb{width:2px}
 input[type=range]::-moz-range-track{height:16px;border-radius:8px;background:var(--track)}
 input[type=range]::-moz-range-progress{height:16px;border-radius:8px;background:var(--active)}
 input[type=range]::-moz-range-thumb{width:4px;height:40px;border:0;border-radius:2px;background:var(--active)}
 .rwrap{position:relative;display:block}
-.rwrap .bub{position:absolute;bottom:46px;left:var(--p);transform:translateX(-50%) scale(.85);transform-origin:50% 100%;padding:4px 12px;border-radius:999px;background:var(--ink);color:var(--card);font-size:13px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums;opacity:0;pointer-events:none;transition:opacity .12s,transform .12s}
+.rwrap .bub{position:absolute;bottom:46px;left:var(--p);transform:translateX(-50%) scale(.85);transform-origin:50% 100%;padding:4px 12px;border-radius:999px;background:var(--ink);color:var(--card);font-size:13px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums;opacity:0;pointer-events:none;transition:opacity calc(.12s*var(--anim,1)),transform calc(.12s*var(--anim,1))}
 .rwrap.drag .bub{opacity:1;transform:translateX(-50%) scale(1)}
 
 /* Buttons */
 button{font:inherit;cursor:pointer}
-button.pri{width:100%;min-height:52px;margin-top:12px;border:0;border-radius:999px;background:var(--teal);color:#fff;font-size:16px;font-weight:700;letter-spacing:.2px;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+button.pri{width:100%;min-height:52px;margin-top:12px;border:0;border-radius:999px;background:var(--teal);color:var(--onteal,#fff);font-size:16px;font-weight:700;letter-spacing:.2px;box-shadow:0 2px 8px rgba(0,0,0,.12)}
 button.sec{min-height:44px;padding:0 18px;border-radius:999px;border:0;background:var(--soft);color:var(--tealtx);font-size:14.5px;font-weight:600}
 button.dng{background:none;color:var(--claret);box-shadow:inset 0 0 0 1.5px var(--claret)}
 button:active{opacity:.7}
@@ -109,7 +109,7 @@ button:active{opacity:.7}
 
 /* Range chips: a segmented control */
 .chips{display:flex;gap:2px;margin:-2px 0 10px;padding:3px;border-radius:999px;background:var(--field)}
-.chips button{flex:1;min-height:36px;border-radius:999px;border:0;background:none;color:var(--mute);font-size:14px;font-weight:600;transition:background .15s,color .15s}
+.chips button{flex:1;min-height:36px;border-radius:999px;border:0;background:none;color:var(--mute);font-size:14px;font-weight:600;transition:background calc(.15s*var(--anim,1)),color calc(.15s*var(--anim,1))}
 .chips button.on{background:var(--card);color:var(--tealtx);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 
 /* Range stats */
@@ -119,7 +119,15 @@ button:active{opacity:.7}
 .stats small{grid-column:1/-1;color:var(--mute);font-size:12.5px}
 
 /* Charts */
-#chart{width:100%;height:240px;display:block;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+/* Above the chart: the period, and weight or body fat. Small, so the chart stays the main thing; the buttons can be tapped a bit outside their edges */
+.chartTop{display:flex;gap:8px;margin:0 0 10px}
+.chartTop .chips{margin:0;padding:2px}
+.chartTop .chips[hidden]{display:none}
+.chartTop #chips{flex:1}
+.chartTop button{position:relative;min-height:28px;padding:0;font-size:12.5px}
+.chartTop button::after{content:"";position:absolute;inset:-8px 0}
+#chartKind button{flex:none;padding:0 10px}
+#chart{width:calc(100% + 32px);margin:0 -16px;height:clamp(240px,40vh,400px);display:block;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 #chart text,#predChart text,#whatIfChart text{fill:var(--mute);font:11.5px Roboto,system-ui,sans-serif}
 #predChart{width:100%;height:220px;display:block}
 #whatIfChart{width:100%;height:290px;display:block;margin-top:4px}
@@ -137,11 +145,11 @@ button:active{opacity:.7}
 
 /* Legend */
 /* Legend: small chips; tap one for its explanation */
-.legend{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 2px;padding:12px 0 0;border-top:1px solid var(--line)}
-.legend button{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:4px 11px 4px 8px;border:0;border-radius:16px;background:var(--field);color:var(--ink);font:500 12.5px/1 inherit;font-family:inherit;box-shadow:none;width:auto}
-.legend button[aria-expanded=true]{background:var(--soft);color:var(--tealtx);box-shadow:inset 0 0 0 1.5px var(--tealtx)}
-.legend button small{color:var(--mute);font-weight:400;font-size:12.5px}
-.legend svg{flex:none;width:22px;height:13px}
+.legend{display:flex;flex-wrap:wrap;gap:0 14px;margin:6px 0 0;padding:0 2px}
+.legend button{display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:0;border:0;background:none;color:var(--mute);font-family:inherit;font-size:12px;font-weight:400;line-height:1;box-shadow:none;width:auto}
+.legend button[aria-expanded=true]{color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+.legend button small{color:inherit;font-weight:400;font-size:12px}
+.legend svg{flex:none;width:17px;height:10px}
 .legendTip{margin:8px 0 0;padding:10px 12px;border-radius:14px;background:var(--field);font-size:13px;line-height:1.4;color:var(--mute)}
 .legendTip b{color:var(--ink);font-weight:600}
 /* Changes: the trend over the last days, a row per period with a small chart */
@@ -173,10 +181,38 @@ li small{display:block;color:var(--mute);font-size:12.5px}
 li b{font-size:17px}
 li .x{width:40px;height:40px;border:0;border-radius:50%;background:none;color:var(--mute);font-size:20px}
 li .x:active{background:var(--field)}
-li[data-edit]{cursor:pointer;-webkit-tap-highlight-color:transparent;border-radius:10px}
-li[data-edit]:active{background:var(--field)}
+/* A weigh-in: a small card with the day, the weight and body fat, and the trend */
+#list li{border:0}
+#list .week{display:flex;align-items:baseline;justify-content:space-between;padding:16px 2px 7px;font-size:12.5px;color:var(--mute)}
+#list .week:first-child{padding-top:6px}
+#list .week b{font-size:12.5px;font-weight:600}
+li[data-edit]{grid-template-columns:34px minmax(0,1fr) auto;gap:12px;margin:0 0 6px;padding:10px 14px 10px 10px;border-radius:16px;background:var(--field);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:opacity calc(.12s*var(--anim,1))}
+li[data-edit] .day{text-align:center;line-height:1.15}
+li[data-edit] .day b{display:block;font-size:18px;font-weight:600}
+li[data-edit] .day small{font-size:11px;line-height:1.2}
+li[data-edit].today .day b,li[data-edit].today .day small{color:var(--tealtx)}
+li[data-edit] .val{display:flex;align-items:baseline;gap:4px;line-height:1.2;font-variant-numeric:tabular-nums;white-space:nowrap}
+li[data-edit] .val b{font-size:23px;font-weight:700;letter-spacing:-.4px}
+li[data-edit] .val i{font-size:13px;font-style:normal;color:var(--mute)}
+li[data-edit] .val .fat{margin-left:9px;font-size:15px;font-weight:600;color:var(--tealtx)}
+li[data-edit] .val + small{margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+li[data-edit] .tr{text-align:right;line-height:1.3;font-size:14.5px;font-variant-numeric:tabular-nums;color:var(--mute)}
+li[data-edit] .tr small{font-size:11px}
+li[data-edit]:active{opacity:.6}
 #sheetDel{justify-self:center;border:0;background:none;color:var(--bad);font:inherit;font-weight:600;padding:8px 14px}
-li.out b{color:var(--claret)}
+li.out .val b{color:var(--claret)}
+#oldGoalList .link{padding:8px 4px}
+.pick{position:relative;display:inline-block!important;margin:0!important;font-size:inherit!important;font-weight:600!important;color:var(--tealtx)!important}
+.pick input{position:absolute;inset:-12px -6px;width:calc(100% + 12px);height:calc(100% + 24px);min-height:0;margin:0;padding:0;border:0;opacity:0;cursor:pointer}
+#addGoalOpen{margin-top:12px}
+.addGoal{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 16px;align-items:center;margin-top:12px}
+.addGoal[hidden]{display:none}
+.addGoal label{margin:0!important}
+.addGoal input{min-width:0;width:100%}
+.addGoal .row{grid-column:1/-1;gap:16px;align-items:center}
+.since{display:flex;justify-content:space-between;font-size:13px;font-weight:500;color:var(--mute)}
+.since[hidden]{display:none}
+.since .pick{font-size:14.5px!important}
 li.none{display:block;color:var(--mute);text-align:center}
 #more{width:100%;margin-top:10px}
 #empty{color:var(--mute);text-align:center;padding:30px 8px}
@@ -188,8 +224,8 @@ li.none{display:block;color:var(--mute);text-align:center}
 .calNav svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .calGrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
 #cal{touch-action:pan-y} /* horizontal swipes are ours: they change the month */
-#calDays.slideL{animation:calL .22s ease-out}
-#calDays.slideR{animation:calR .22s ease-out}
+#calDays.slideL{animation:calL calc(.22s*var(--anim,1)) ease-out}
+#calDays.slideR{animation:calR calc(.22s*var(--anim,1)) ease-out}
 @keyframes calL{from{transform:translateX(28px);opacity:.3}}
 @keyframes calR{from{transform:translateX(-28px);opacity:.3}}
 #calHead{margin-bottom:4px}
@@ -200,15 +236,14 @@ li.none{display:block;color:var(--mute);text-align:center}
 .cd.has small{color:var(--tealtx)}
 .cd.out small{color:var(--claret)}
 .cd.today{box-shadow:inset 0 0 0 1.5px var(--mute)}
-.cd.sel{background:var(--teal);color:#fff}
-.cd.sel small{color:#fff}
+.cd.sel{background:var(--teal);color:var(--onteal,#fff)}
+.cd.sel small{color:var(--onteal,#fff)}
 .cd.future{opacity:.35}
 .cd:disabled{cursor:default}
-.calSum{margin:10px 2px 0;font-size:13px;color:var(--mute)}
-.listHead{display:flex;align-items:baseline;justify-content:space-between;margin:18px 2px 4px}
+.calSum{font-size:12.5px;color:var(--mute)}
+.listHead{display:flex;align-items:baseline;justify-content:space-between;margin:18px 0 4px}
 .listHead h2{margin:0}
 button.link{width:auto;min-height:0;padding:4px 0;border:0;background:none;box-shadow:none;color:var(--tealtx);font-weight:600;font-size:13.5px}
-.src{display:inline-block;font-size:10.5px;font-weight:600;padding:1px 7px;border-radius:999px;background:var(--soft);color:var(--tealtx);margin-left:6px;vertical-align:1px}
 details summary{font-weight:700;font-size:16px;min-height:32px;cursor:pointer}
 
 /* Settings */
@@ -216,10 +251,10 @@ details summary{font-weight:700;font-size:16px;min-height:32px;cursor:pointer}
 .set label{display:block;font-size:13px;font-weight:500;color:var(--mute);margin-bottom:6px}
 .chk{display:flex!important;gap:12px;align-items:center;font-size:15px!important;color:var(--ink)!important;margin:0!important}
 /* Switches, Material 3: a pill track with a round handle that grows and moves when on */
-.chk input[type=checkbox]{order:2;flex:none;-webkit-appearance:none;appearance:none;position:relative;width:52px;height:32px;min-height:0;margin:0 0 0 auto;padding:0;border:2px solid var(--mute);border-radius:16px;background:var(--field);cursor:pointer;transition:background .15s,border-color .15s}
-.chk input[type=checkbox]::before{content:"";position:absolute;top:50%;left:6px;width:16px;height:16px;border-radius:50%;background:var(--mute);transform:translateY(-50%);transition:left .18s cubic-bezier(.2,.8,.2,1),width .15s,height .15s,background .15s}
+.chk input[type=checkbox]{order:2;flex:none;-webkit-appearance:none;appearance:none;position:relative;width:52px;height:32px;min-height:0;margin:0 0 0 auto;padding:0;border:2px solid var(--mute);border-radius:16px;background:var(--field);cursor:pointer;transition:background calc(.15s*var(--anim,1)),border-color calc(.15s*var(--anim,1))}
+.chk input[type=checkbox]::before{content:"";position:absolute;top:50%;left:6px;width:16px;height:16px;border-radius:50%;background:var(--mute);transform:translateY(-50%);transition:left calc(.18s*var(--anim,1)) cubic-bezier(.2,.8,.2,1),width calc(.15s*var(--anim,1)),height calc(.15s*var(--anim,1)),background calc(.15s*var(--anim,1))}
 .chk input[type=checkbox]:checked{background:var(--teal);border-color:var(--teal)}
-.chk input[type=checkbox]:checked::before{left:22px;width:24px;height:24px;background:#fff}
+.chk input[type=checkbox]:checked::before{left:22px;width:24px;height:24px;background:var(--onteal,#fff)}
 .chk input[type=checkbox]:active::before{width:28px;height:28px;left:2px}
 .chk input[type=checkbox]:checked:active::before{left:18px}
 .chk input[type=checkbox]:focus-visible{outline:2px solid var(--tealtx);outline-offset:2px}
@@ -235,7 +270,7 @@ details summary{font-weight:700;font-size:16px;min-height:32px;cursor:pointer}
 details.adv{border-top:1px solid var(--line);padding-top:4px}
 details.adv summary{display:flex;align-items:center;justify-content:space-between;min-height:44px;cursor:pointer;list-style:none;font-weight:600;color:var(--ink)}
 details.adv summary::-webkit-details-marker{display:none}
-details.adv summary::after{content:"";width:9px;height:9px;margin-right:6px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg) translate(-2px,-2px);transition:transform .15s}
+details.adv summary::after{content:"";width:9px;height:9px;margin-right:6px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg) translate(-2px,-2px);transition:transform calc(.15s*var(--anim,1))}
 details.adv[open] summary::after{transform:rotate(-135deg) translate(-2px,-2px)}
 details.adv > * + *{margin-top:12px}
 #sliders{display:grid;gap:20px}
@@ -248,9 +283,9 @@ details.adv > * + *{margin-top:12px}
 #hcBtn{grid-column:1/-1;margin-top:2px}
 
 /* New weigh-in sheet */
-#sheetScrim{position:fixed;inset:0;z-index:26;background:rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .2s}
+#sheetScrim{position:fixed;inset:0;z-index:26;background:rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity calc(.2s*var(--anim,1))}
 #sheetScrim.on{opacity:1;pointer-events:auto}
-#sheet,.sheet{position:fixed;left:0;right:0;bottom:0;z-index:27;display:grid;gap:10px;padding:8px 18px calc(18px + env(safe-area-inset-bottom));background:var(--card);border-radius:28px 28px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.18);transform:translateY(105%);transition:transform .24s cubic-bezier(.2,.8,.2,1)}
+#sheet,.sheet{position:fixed;left:0;right:0;bottom:0;z-index:27;display:grid;gap:10px;padding:8px 18px calc(18px + env(safe-area-inset-bottom));background:var(--card);border-radius:28px 28px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.18);transform:translateY(105%);transition:transform calc(.24s*var(--anim,1)) cubic-bezier(.2,.8,.2,1)}
 #sheet.on,.sheet.on{transform:none}
 #sheet .grip,.sheet .grip{justify-self:center;width:40px;height:4px;border-radius:2px;background:var(--line);margin-bottom:4px}
 .sheetTop{display:flex;align-items:center;justify-content:space-between}
@@ -268,15 +303,16 @@ details.adv > * + *{margin-top:12px}
 .toggles .chk:first-child{border-top:0}
 .toggles .chk small{display:block;font-size:12.5px;color:var(--mute)}
 .toggles .chk.off{opacity:.45}
+.toggles .chk[hidden],#shareKind[hidden]{display:none!important}
 #shareSheet .pri{position:sticky;bottom:0;box-shadow:0 -10px 0 6px var(--card),0 2px 8px rgba(0,0,0,.12)}
 
 /* Bottom tab bar */
 body.kb #tabbar{display:none} /* the keyboard is open: give the field the room */
 #tabbar{position:fixed;left:14px;right:14px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:25;display:flex;align-items:center;justify-content:space-around;height:64px;padding:0 6px;border-radius:999px;background:rgba(255,255,255,.9);border:1px solid var(--line);box-shadow:0 8px 30px rgba(0,0,0,.14);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
-.tab{position:relative;display:flex;align-items:center;justify-content:center;width:58px;height:48px;border:0;border-radius:999px;background:none;color:var(--ink);transition:background .15s,color .15s}
+.tab{position:relative;display:flex;align-items:center;justify-content:center;width:58px;height:48px;border:0;border-radius:999px;background:none;color:var(--ink);transition:background calc(.15s*var(--anim,1)),color calc(.15s*var(--anim,1))}
 .tab svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .tab.on{background:var(--soft);color:var(--tealtx)}
-.tab.add{width:52px;height:52px;background:var(--teal);color:#fff;box-shadow:0 3px 10px rgba(0,0,0,.2)}
+.tab.add{width:52px;height:52px;background:var(--teal);color:var(--onteal,#fff);box-shadow:0 3px 10px rgba(0,0,0,.2)}
 .tab.add svg{stroke-width:2.6}
 .tab .dot{top:9px;right:13px;box-shadow:0 0 0 2px var(--card)}
 .brand{display:flex;align-items:center;gap:14px}
@@ -296,6 +332,7 @@ body.kb #tabbar{display:none} /* the keyboard is open: give the field the room *
 
 /* Sub pages */
 .page{position:fixed;inset:0;background:var(--bg);overflow:auto;z-index:10;padding-bottom:110px}
+body,.page{touch-action:pan-y} /* sideways is ours: it goes to the next tab (bindTabSwipe) */
 .page.tabpage .back{display:none}
 .page.tabpage .bar{padding-left:18px}
 .bar{position:sticky;top:0;display:flex;align-items:center;gap:6px;background:var(--bg);color:var(--ink);padding:12px 8px 8px;z-index:1}
@@ -327,6 +364,32 @@ body.kb #tabbar{display:none} /* the keyboard is open: give the field the room *
 [data-theme="color"] .tile.c-pace{--tealtx:var(--c-pace);--soft:color-mix(in srgb,var(--c-pace) 14%,transparent)}
 [data-theme="color"] .tile.c-soon{--tealtx:var(--c-soon);--soft:color-mix(in srgb,var(--c-soon) 14%,transparent)}
 [data-theme="color"] .tile.c-goal{--tealtx:var(--c-goal);--soft:color-mix(in srgb,var(--c-goal) 14%,transparent)}
+
+/* moving between pages: a page from Settings slides in from the right, back from the left, a tab page fades up */
+@keyframes pagePush{from{opacity:0;transform:translateX(40px)}to{opacity:1;transform:none}}
+@keyframes pagePop{from{opacity:0;transform:translateX(-40px)}to{opacity:1;transform:none}}
+@keyframes pageFade{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes pageOutPush{to{opacity:0;transform:translateX(40px)}}
+@keyframes pageOutFade{to{opacity:0;transform:translateY(10px)}}
+.page.in-push{animation:pagePush calc(.26s*var(--anim,1)) cubic-bezier(.2,.8,.2,1)}
+.page.in-pop{animation:pagePop calc(.26s*var(--anim,1)) cubic-bezier(.2,.8,.2,1)}
+.page.in-fade{animation:pageFade calc(.22s*var(--anim,1)) ease-out}
+.page.out-push{animation:pageOutPush calc(.2s*var(--anim,1)) ease-in forwards}
+.page.out-fade{animation:pageOutFade calc(.18s*var(--anim,1)) ease-in forwards}
+.page.out-push,.page.out-fade{pointer-events:none}
+/* the chart after a new range, and notes that open */
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes riseIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+#chart .ylab{paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}
+#chart.fresh{animation:fadeIn calc(.28s*var(--anim,1)) ease-out}
+#hInfo:not([hidden]),.legendTip:not([hidden]),#whatIfResult:not([hidden]),details[open]>:not(summary){animation:riseIn calc(.2s*var(--anim,1)) ease-out}
+/* the phone's animations off: none here either */
+.noanim *,.noanim *::before,.noanim *::after{animation:none!important;transition:none!important}
+/* Settings › Colors: the shades of the phone's palette */
+.swn{margin:12px 2px 6px;font-size:13px;color:var(--mute)}
+.sws{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.sws button{display:flex;align-items:center;justify-content:center;height:52px;padding:0;border:0;border-radius:16px}
+.sws svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 </style>
 </head>
 <body>
@@ -346,10 +409,13 @@ body.kb #tabbar{display:none} /* the keyboard is open: give the field the room *
 
 
 <section class="flat" id="chartCard">
-  <svg id="chart" role="img" aria-label="Chart of your weight and trend"></svg>
+  <div class="chartTop">
   <div class="chips" id="chips">
     <button data-d="14" type="button" aria-label="2 weeks">2W</button><button data-d="30" type="button" aria-label="1 month">1M</button><button data-d="90" type="button" class="on" aria-label="3 months">3M</button><button data-d="365" type="button" aria-label="1 year">1Y</button><button data-d="0" type="button">All</button>
   </div>
+  <div class="chips" id="chartKind" role="group" aria-label="What the chart shows" hidden><button data-k="weight" type="button">Weight</button><button data-k="fat" type="button">Body fat</button></div>
+  </div>
+  <svg id="chart" role="img" aria-label="Chart of your weight and trend"></svg>
   <div class="legend" id="legend" role="group" aria-label="What the chart shows; tap for an explanation"></div>
   <p class="legendTip" id="legendTip" aria-live="polite" hidden></p>
   <p class="note" id="params"></p>
@@ -359,7 +425,15 @@ body.kb #tabbar{display:none} /* the keyboard is open: give the field the room *
     <div class="tile c-pace"><small class="tk"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7l6 6 4-4 8 8M21 11v6h-6"/></svg></i><span>Pace</span></small><b id="pace"></b><span class="hzone" id="hZone"></span></div>
     <div class="tile c-soon"><small class="tk"><i aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></i><span>In 30 days</span></small><b id="h30"></b><span id="h30S"></span></div>
     <button class="tile c-goal" id="goalTile" type="button"><small class="tk"><i aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg></i><span id="fcL"></span></small><b id="fc"></b><span class="gb" id="gb" role="progressbar" aria-label="Progress to your goal" aria-valuemin="0" aria-valuemax="100" hidden><i id="gbFill"></i></span><span id="fcSub"></span></button>
+    <div class="tile" id="fatTile" hidden><small class="tk"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3s6 6.6 6 11a6 6 0 0 1-12 0c0-4.4 6-11 6-11z"/></svg></i><span>Body fat</span></small><b id="fatV"></b><span class="wrap" id="fatS"></span></div>
   </div>
+
+<section id="fatCard" hidden>
+  <h2>Show your body fat too?</h2>
+  <p class="note">If your scale measures it, the app can read it from Health Connect. You can change this later in Settings, under Health Connect.</p>
+  <button class="pri" id="fatYes" type="button">Show body fat</button>
+  <button class="link" id="fatNo" type="button" style="display:block;margin:10px auto 0;min-height:44px">No thanks</button>
+</section>
 
 <section id="changesCard" hidden>
   <h2>Changes</h2>
@@ -373,11 +447,9 @@ body.kb #tabbar{display:none} /* the keyboard is open: give the field the room *
     <button class="nav" data-page="trend" type="button"><svg viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>Trend settings</button>
     <button class="nav" data-page="health" type="button"><svg viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>Health Connect<span class="dot" id="navHealthDot" hidden></span></button>
     <button class="nav" data-page="data" type="button"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Import and export</button>
+    <button class="nav" data-page="colors" type="button"><svg viewBox="0 0 24 24"><circle cx="13.5" cy="6.5" r="1"/><circle cx="17.5" cy="10.5" r="1"/><circle cx="8.5" cy="7.5" r="1"/><circle cx="6.5" cy="12.5" r="1"/><path d="M12 2a10 10 0 0 0 0 20c.9 0 1.7-.8 1.7-1.7 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.8-1.7 1.7-1.7h2a5.6 5.6 0 0 0 5.4-5.6C22 6 17.5 2 12 2z"/></svg>Colors</button>
     <button class="nav" data-page="debug" type="button"><svg viewBox="0 0 24 24"><path d="M9 7h6a3 3 0 0 1 3 3v4a6 6 0 0 1-12 0v-4a3 3 0 0 1 3-3zM9 7a3 3 0 0 1 6 0M12 12v8M3 13h3M18 13h3M4 7l2.5 2M20 7l-2.5 2M4 20l2.5-2.5M20 20l-2.5-2.5"/></svg>Debug</button>
   </section>
-  <section><h2>Colors</h2>
-    <div class="chips" id="themeChips" style="margin:8px 0 0"><button type="button" data-theme-pick="color">Colorful</button><button type="button" data-theme-pick="android">Android</button></div>
-    <p class="note" style="margin:8px 2px 0">Both follow your phone's colors. Colorful also gives each tile a color of its own.</p></section>
   <section><div class="brand"><div><b>Weight trend</b><span id="aboutText">Your weigh-ins stay on this device.</span></div></div></section>
 </div>
 
@@ -391,33 +463,39 @@ body.kb #tabbar{display:none} /* the keyboard is open: give the field the room *
         <button class="calNav" id="calNext" type="button" aria-label="Next month"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button></div>
       <div class="calGrid" id="calHead" aria-hidden="true"></div>
       <div class="calGrid" id="calDays" role="grid"></div>
-      <p class="calSum" id="calSum"></p>
     </div>
-    <div class="listHead"><h2 id="listTitle"></h2><button class="link" id="listAll" type="button" hidden>Whole month</button></div>
+    <div class="listHead"><h2 id="listTitle"></h2><span class="calSum" id="calSum"></span><button class="link" id="listAll" type="button" hidden>Whole month</button></div>
     <ul id="list"></ul>
   </section>
 </div>
 
 <div class="page tabpage" id="page-predict" hidden>
   <div class="bar"><button class="back" type="button" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6"/></svg></button><h1>Predictions</h1></div>
+  <section class="set">
+    <h2>Your goal</h2>
+    <div class="chips" id="planMode" role="group" aria-label="Plan"><button data-m="cut" type="button">Cut</button><button data-m="maintain" type="button">Maintain</button><button data-m="bulk" type="button">Bulk</button></div>
+    <div class="sl"><label for="whatIfGoal"><span id="whatIfGoalL">Goal weight</span> <span class="vf"><input id="whatIfGoal" type="text" inputmode="decimal" autocomplete="off" placeholder="none"><span>kg</span></span></label></div>
+    <div class="since" id="sinceRow" hidden><span>Since</span><span id="since"></span></div>
+    <div class="sl" id="marginRow" hidden><label for="marginN">Margin <span class="vf"><input id="marginN" type="text" inputmode="decimal" autocomplete="off" aria-label="Margin in kg"><span>± kg</span></span></label></div>
+    <p class="note" id="maintainNote" hidden>Your target with a margin: as long as your trend stays inside it, you are maintaining. <button class="link" id="useWeight" type="button">Use my current weight</button></p>
+    <details class="adv" id="oldGoals"><summary>Earlier goals</summary><ul id="oldGoalList"></ul>
+      <button class="sec" id="addGoalOpen" type="button">Add an earlier goal</button>
+      <div class="addGoal" id="addGoal" hidden>
+        <label for="agW">Weight (kg)</label><input id="agW" type="text" inputmode="decimal" autocomplete="off" placeholder="e.g. 88">
+        <label for="agFrom">From</label><input id="agFrom" type="date">
+        <label for="agTo">Until</label><input id="agTo" type="date">
+        <div class="row"><button class="sec" id="agSave" type="button">Add</button><button class="link" id="agCancel" type="button">Cancel</button></div>
+      </div>
+    </details>
+  </section>
   <section id="predEmpty" hidden><p class="note">Add a few weeks of weigh-ins to see predictions.</p></section>
   <div id="predBody">
     <section>
       <h2 id="predGoalH">When you reach your goal</h2>
       <div id="predGoal"></div>
     </section>
-    <section>
-      <h2>Next 12 weeks</h2>
-      <svg id="predChart" role="img" aria-label="Forecast of your weight"></svg>
-      <p class="note">Shaded: where your weight will be, 95% sure, if you keep your current pace. It widens because the pace itself can change.</p>
-      <table class="ptable" id="predTable"></table>
-    </section>
     <section class="set">
       <h2>Goal planner</h2>
-      <div class="chips" id="planMode" role="group" aria-label="Plan"><button data-m="cut" type="button">Cut</button><button data-m="maintain" type="button">Maintain</button><button data-m="bulk" type="button">Bulk</button></div>
-      <div class="sl"><label for="whatIfGoal"><span id="whatIfGoalL">Goal weight</span> <span class="vf"><input id="whatIfGoal" type="text" inputmode="decimal" autocomplete="off" placeholder="none"><span>kg</span></span></label></div>
-      <div class="sl" id="marginRow" hidden><label for="marginN">Margin <span class="vf"><input id="marginN" type="text" inputmode="decimal" autocomplete="off" aria-label="Margin in kg"><span>± kg</span></span></label></div>
-      <p class="note" id="maintainNote" hidden>Your target with a margin: as long as your trend stays inside it, you are maintaining. <button class="link" id="useWeight" type="button">Use my current weight</button></p>
       <div class="set" id="planCtl">
       <p class="note">Pace and kcal are the same plan: move one and the other follows. Your plan is kept. <button class="link" id="whatIfNow" type="button">Use my current pace</button></p>
       <div class="sl"><label for="whatIf">Pace <b id="whatIfV" hidden></b><span class="vf"><input id="whatIfN" type="text" inputmode="decimal" autocomplete="off" aria-label="Pace in kg per week"><span>kg/week</span></span></label><input type="range" id="whatIf" min="-1.5" max="1" step="0.01"></div>
@@ -429,6 +507,12 @@ body.kb #tabbar{display:none} /* the keyboard is open: give the field the room *
       <div class="wiKey" id="wiKey"><span><i class="k1"></i>On plan</span><span><i class="k2"></i>Adherence <b id="whatIfStickK"></b></span></div>
       <p class="wiMiss" id="whatIfResult" hidden></p>
       <p class="note" id="whatIfText"></p>
+    </section>
+    <section>
+      <h2>Next 12 weeks</h2>
+      <svg id="predChart" role="img" aria-label="Forecast of your weight"></svg>
+      <p class="note">Shaded: where your weight will be, 95% sure, if you keep your current pace. It widens because the pace itself can change.</p>
+      <table class="ptable" id="predTable"></table>
     </section>
   </div>
 </div>
@@ -442,7 +526,6 @@ body.kb #tabbar{display:none} /* the keyboard is open: give the field the room *
     <div><label for="compare">Compare in the chart with (dashed line)</label><select id="compare"></select></div>
   </section>
   <section class="set">
-    <div><label for="goal">Goal weight (kg)</label><input id="goal" type="text" inputmode="decimal" placeholder="e.g. 78"></div>
     <div><label for="bandSel">Band around the line</label>
       <select id="bandSel"><option value="noise">Noise range</option><option value="certainty">Certainty (95%)</option></select>
       <p class="note">Noise range: where your weigh-ins fall. Certainty: where your real weight is.</p>
@@ -483,6 +566,17 @@ body.kb #tabbar{display:none} /* the keyboard is open: give the field the room *
     <p class="note" id="hcNote">Your weigh-ins stay on this device.</p>
     <div class="row" id="hcSet" hidden><button class="sec" id="hcSyncNow" type="button">Sync now</button><button class="sec" id="hcOpen" type="button">Health Connect settings</button></div>
   </section>
+  <section class="set" id="fatSet" hidden>
+    <label class="chk"><input id="fatOn" type="checkbox"><span>Show body fat<small class="note" style="display:block;margin:2px 0 0">Read from Health Connect, if your scale measures it.</small></span></label>
+  </section>
+</div>
+
+<div class="page" id="page-colors" hidden>
+  <div class="bar"><button class="back" type="button" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6"/></svg></button><h1>Colors</h1></div>
+  <section>
+    <div class="chips" id="themeChips" style="margin:0"><button type="button" data-theme-pick="color">Colorful</button><button type="button" data-theme-pick="android">Android</button></div>
+    <p class="note" style="margin:8px 2px 0">Both follow your phone's colors. Colorful also gives each tile a color of its own.</p></section>
+  <section id="accentPick" hidden></section>
 </div>
 
 <div class="page" id="page-data" hidden>
@@ -539,6 +633,7 @@ body.kb #tabbar{display:none} /* the keyboard is open: give the field the room *
   <div class="grip"></div>
   <div class="sheetTop"><h2 id="shareTitle">Share as a picture</h2><button class="sheetX" id="shareClose" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <img id="sharePrev" alt="Preview of the picture">
+  <div class="chips" id="shareKind" role="group" aria-label="What to share" hidden><button data-k="weight" type="button">Weight</button><button data-k="fat" type="button">Body fat</button></div>
   <div class="chips" id="shareChips"><button data-p="screen" type="button" aria-label="As on screen">Shown</button><button data-p="14" type="button">2W</button><button data-p="30" type="button">1M</button><button data-p="90" type="button">3M</button><button data-p="365" type="button">1Y</button><button data-p="0" type="button">All</button></div>
   <div id="shareToggles" class="toggles"></div>
   <button class="pri" id="shareGo" type="button">Share</button>
@@ -567,6 +662,8 @@ let items = readJson("measurements", []); // [{id, t, w}]
 let settings = Object.assign({ goal: null, auto: true, range: 90, est: null, estN: 0, estV: 0, hidden: [], lastSync: 0, mode: "smooth", manual: {}, method: "kalman", days: {}, compare: "", band: "noise" }, readJson("settings", {}));
 /** Bump when the estimate changes, so a cached estimate from an older version is recomputed. */
 const EST_VERSION = 3;
+/** Body fat measurements from Health Connect, oldest first: [{t, f}], f in percent. Empty while settings.fat is off. */
+let fats = readJson("bodyfat", []);
 let calMonth = null; // first day of the month on the calendar (local time)
 let calDay = ""; // the day tapped, as a key like "2026-12-20", or "" for the whole month
 let lastRes = null;
@@ -642,8 +739,9 @@ function render() {
   compareRes = settings.compare && settings.compare !== settings.method ? trendWith(settings.compare, data, paramsFor(settings.compare)) : null;
   lastRes = res;
   renderHeader(res, data, p);
+  computeFat();
   renderParamsNote(p);
-  drawChart(res);
+  drawChart(chartRes());
   renderChanges(res);
   renderList(res);
   renderTrendSettings(p);
@@ -656,6 +754,7 @@ function render() {
 // ---------- Header ----------
 function renderHeader(res, data, p) {
   const pts = res.points, last = pts[pts.length - 1];
+  renderFat(last);
   $("tiles").hidden = !last; $("shareBtn").hidden = !last;
   if (!last) {
     $("big").textContent = "–"; $("hWeek").textContent = ""; $("hInfo").hidden = true;
@@ -867,8 +966,9 @@ function renderGoalBar(pts, last, goal) {
   $("fcSub").textContent = `${Math.round(done * 100)}% · ${left}`;
 }
 
+let bandNote = ""; // how the noise was found; told with the band when you tap it
 function renderParamsNote(p) {
-  $("params").textContent = methodNote(p) + (compareRes ? ` Dashed: ${methodInfo(settings.compare).name}.` : "");
+  bandNote = fatChart() ? "Scales estimate body fat, so go by the trend and not by one measurement." : methodNote(p);
 }
 
 function methodNote(p) {
@@ -886,24 +986,29 @@ function drawChart(res) {
   const all = res.points;
   if (!all.length || !W) { svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle">Your chart appears after your first weigh-in</text>`; return; }
   const win = chartWindow(all);
-  const { html, g, weekly } = chartMarkup(all, win, W, H, { dots: !!settings.showDots });
+  const fat = fatChart(), thin = fat && fatThin(win), some = thin && fatStretches(win.pts).length > 0, { html, g, weekly } = chartMarkup(all, win, W, H, { wide: true, dots: !!settings.showDots, ...(fat ? { goal: false, compare: false, thin } : {}) });
   svg.innerHTML = html;
   const { pts, t0, t1 } = win;
-  renderRangeStats(pts, t0, t1);
-  renderLegend({ ...legendFacts(pts, t0, t1, g, typicalSd(all), weekly), dots: !!settings.showDots });
+  renderRangeStats(pts, t0, t1, thin, some);
+  $("params").textContent = "The trend is drawn where you have 10 measurements in 30 days, with no more than a week between them.";
+  $("params").hidden = !thin;
+  renderLegend({ ...legendFacts(pts, t0, t1, g, typicalSd(all), weekly), dots: !!settings.showDots, ...(fat ? { fat, thin, some, goal: false, oldGoals: 0, noStart: "", compare: "" } : {}) });
 }
 
 /** What is on screen, so the legend only explains what you can see. */
 function legendFacts(pts, t0, t1, g, typical, weekly) {
   const inside = pts.filter((p) => p.time >= t0 && p.time <= t1);
   const pieces = trendPieces(pts, typical);
+  const seen = goalsBetween(t0, t1).filter((x) => x.w + x.m >= g.lo && x.w - x.m <= g.hi);
   return {
     weekly,
     outliers: !weekly && inside.some((p) => p.outlier),
     unsure: pieces.some((piece) => piece.level < 3),
     gaps: pieces.some((piece) => piece.gap),
     compare: !!compareRes && settings.compare ? methodInfo(settings.compare).name : "",
-    goal: !!(settings.goal && settings.goal + (maintaining() ? margin() : 0) >= g.lo && settings.goal - (maintaining() ? margin() : 0) <= g.hi),
+    goal: seen.some((x) => x.now),
+    oldGoals: seen.filter((x) => !x.now).length,
+    noStart: seen.filter((x) => x.from === null).map((x) => `${nf(x.w)} kg`).join(", "),
   };
 }
 
@@ -929,24 +1034,31 @@ function noiseBand(pts, g, spread, stretch) {
 }
 
 /** Average trend weight and change over the part of the chart on screen. */
-function renderRangeStats(pts, t0, t1) {
+function renderRangeStats(pts, t0, t1, thin, some) {
   const inside = pts.filter((p) => p.time >= t0 && p.time <= t1);
-  $("hRange").hidden = inside.length < 2;
-  if (inside.length < 2) return;
+  $("hRange").hidden = inside.length < (thin ? 1 : 2);
+  if ($("hRange").hidden) return;
   const first = inside[0], last = inside[inside.length - 1];
   const avg = inside.reduce((a, p) => a + p.trend, 0) / inside.length;
   const diff = last.trend - first.trend;
-  $("stAvg").textContent = `avg ${nf(avg)} kg`;
-  $("stDiff").innerHTML = `${diff > 0 ? "+" : diff < 0 ? "−" : ""}${nf(Math.abs(diff))}<span>kg</span>`;
+  $("stAvg").textContent = `avg ${nf(avg)}${fatChart() ? "%" : " kg"}`;
+  $("stDiff").innerHTML = `${diff >= 0.05 ? "+" : diff <= -0.05 ? "−" : ""}${nf(Math.abs(diff))}<span>${fatChart() ? "points" : "kg"}</span>`;
   const day = (ms) => new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  if (thin) { // no trend, so no change either: only about where you are
+    $("stDiff").innerHTML = `≈ ${nf(inside.reduce((a, p) => a + p.weight, 0) / inside.length)}<span>%</span>`;
+    $("stAvg").textContent = some ? "average, too few for a change" : "not enough measurements yet";
+  }
   // the chosen period by name; when zoomed or panned, its dates
   const short = (ms) => new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short" });
   const names = { 14: "Last 2 weeks", 30: "Last month", 90: "Last 3 months", 365: "Last year" };
-  $("stLabel").textContent = view ? `${short(first.time)} – ${short(last.time)}` : names[settings.range] || "All time";
+  const label = new Date(first.time).getFullYear() === new Date(last.time).getFullYear() ? short : day; // two years: say which
+  $("stLabel").textContent = view ? `${label(first.time)} – ${label(last.time)}` : names[settings.range] || "All time";
+  if (fatChart()) $("stLabel").textContent = `Body fat, ${view ? $("stLabel").textContent : $("stLabel").textContent.toLowerCase()}`;
   $("hRange").title = `${day(first.time)} – ${day(last.time)}`;
 }
 
 const SWATCH = {
+  fatDot: `<circle cx="8" cy="9" r="3" fill="var(--tealtx)"/><circle cx="20" cy="5" r="3" fill="var(--tealtx)"/>`,
   dot: `<circle cx="9" cy="8" r="2.8" fill="var(--ink)" opacity=".4"/><circle cx="19" cy="5" r="2.8" fill="var(--ink)" opacity=".4"/>`,
   outlier: `<circle cx="14" cy="8" r="3.5" fill="none" stroke="var(--claret)" stroke-width="1.5"/>`,
   line: `<path d="M2 11 Q14 3 26 7" fill="none" stroke="var(--tealtx)" stroke-width="3" stroke-linecap="round"/>`,
@@ -955,7 +1067,8 @@ const SWATCH = {
   noise: `<path d="M1 5 L6 6 L9 1 L12 6 L27 4 V12 L18 13 L15 15 L12 12 L1 12 Z" style="fill:var(--tealtx)" opacity=".28"/><path d="M1 9 H27" stroke="var(--tealtx)" stroke-width="2"/>`,
   certainty: `<path d="M1 5 Q14 2 27 3 V14 Q14 15 1 12 Z" style="fill:var(--tealtx)" opacity=".25"/><path d="M1 9 Q14 8 27 9" fill="none" stroke="var(--tealtx)" stroke-width="2"/>`,
   compare: `<path d="M2 9 H26" stroke="var(--mute)" stroke-width="2" stroke-dasharray="5 4"/>`,
-  goal: `<path d="M2 8 H26" stroke="var(--claret)" stroke-dasharray="4 4"/>`,
+  goal: `<path d="M2 8 H26" stroke="var(--claret)" stroke-width="2"/>`,
+  oldGoal: `<path d="M2 8 H26" stroke="var(--claret)" stroke-width="2" stroke-opacity=".6"/>`,
   target: `<rect x="1" y="3" width="26" height="10" rx="2" style="fill:var(--ok)" opacity=".22"/><path d="M2 8 H26" stroke="var(--ok)" stroke-dasharray="4 4"/>`,
 };
 
@@ -971,20 +1084,22 @@ function legendItem(swatch, title, text, extra = "") {
 /** The legend under the chart: a chip per kind of mark on screen; tap one to read what it means. */
 function renderLegend(f) {
   legendText = {};
+  const goalNote = `${f.oldGoals ? " The line steps where you changed it." : ""}${f.noStart ? ` When you started with ${f.noStart} is not known, so only its end is drawn: set the date in Predictions, under Earlier goals.` : ""}`;
   const band = settings.band === "certainty"
-    ? legendItem("certainty", "Certainty", "your real weight is in this band, 95% sure. It is narrow where you weigh often.")
-    : legendItem("noise", "Noise range", `how far weigh-ins usually stray from the trend through water, salt and food.${f.weekly ? "" : " It stretches to each day that strays further."}`);
-  $("legend").innerHTML = [
-    legendItem("line", "Trend", "your weight without the daily noise."),
+    ? legendItem("certainty", "Certainty", `your real ${f.fat ? "level" : "weight"} is in this band, 95% sure. It is narrow where you weigh often. ${bandNote}`)
+    : legendItem("noise", "Noise range", `how far ${f.fat ? "measurements" : "weigh-ins"} usually stray from the trend${f.fat ? ", mostly through how much water is in your body" : " through water, salt and food"}.${f.weekly ? "" : " It stretches to each day that strays further."} ${bandNote}`);
+  const only = f.some ? legendItem("line", "Trend", "your body fat without the daily noise.") + band : "";
+  $("legend").innerHTML = f.thin ? only + legendItem("fatDot", "Measurements", `what the scale said${f.some ? ", where there are too few for a trend" : ""}.`) : [
+    legendItem("line", "Trend", `your ${f.fat ? "body fat" : "weight"} without the daily noise.`),
     !f.dots ? "" : f.weekly ? legendItem("dot", "Week avg", "the average of your weigh-ins per week. Zoom in to see each one.")
-      : legendItem("dot", "Weigh-ins", "what the scale said."),
+      : legendItem("dot", f.fat ? "Measurements" : "Weigh-ins", "what the scale said."),
     band,
-    f.unsure ? legendItem("unsure", "Data quality", "the line is fainter where you weighed in less often (fewer than 5 times in that week) or the trend is less certain. The fainter, the less you can rely on it.") : "",
-    f.gaps ? legendItem("gap", "Dotted", "no weigh-ins for over 4 days.") : "",
+    f.unsure || f.gaps ? legendItem("gap", "Less data", `the line is fainter where you ${f.fat ? "measured" : "weighed in"} less often${f.gaps ? ", and dotted where there was nothing for over 4 days" : ""}. The fainter, the less you can rely on it.`) : "",
     f.outliers && f.dots ? legendItem("outlier", "Outlier", "a weigh-in so far off that it is left out of the trend.") : "",
     f.compare ? legendItem("compare", "Compare", `the trend by ${f.compare}, to compare with yours.`) : "",
-    f.goal ? (maintaining() ? legendItem("target", "Target", "the weight you maintain, with your margin around it.", `${nf(settings.goal)} ± ${nf(margin())} kg`)
-      : legendItem("goal", "Goal", "the weight you set as your goal.", `${nf(settings.goal)} kg`)) : "",
+    f.goal ? (maintaining() ? legendItem("target", "Target", `the weight you maintain, with your margin around it.${goalNote}`, `${nf(settings.goal)} ± ${nf(margin())} kg`)
+      : legendItem("goal", "Goal", `the weight you set as your goal.${goalNote}`, `${nf(settings.goal)} kg`)) : "",
+    f.oldGoals && !f.goal ? legendItem("oldGoal", f.oldGoals > 1 ? "Earlier goals" : "Earlier goal", `the goal you had at the time.${goalNote}`) : "",
   ].join("");
   if (!legendText[legendOpen]) legendOpen = "";
   showLegendTip();
@@ -1012,14 +1127,21 @@ function onLegendTap(e) {
 function chartMarkup(all, win, W, H, o) {
   const on = (k) => o[k] !== false;
   const { pts, t0, t1 } = win;
-  const { lo, hi } = weightRange(pts, on("goal"));
-  const g = chartGeometry(W, H, t0, t1, lo, hi);
+  const goals = on("goal") ? goalsBetween(t0, t1) : [];
+  const { lo, hi } = weightRange(pts, goals);
+  const g = chartGeometry(W, H, t0, t1, lo, hi, o.wide), steps = goalSteps(goals, g), nums = (o.wide ? wideLabels(g) : "") + (on("labels") ? goalStepLabels(steps, g) : "");
   const weekly = (t1 - t0) / DAY > WEEKLY_AFTER_DAYS;
+  if (o.thin) { // body fat: a line for each stretch with enough data, and a dot for every other measurement
+    const spread = noiseSpread(all), usual = typicalSd(all), runs = fatStretches(pts), inRun = new Set(runs.flat());
+    const lines = runs.map((x) => (!on("band") ? "" : settings.band === "certainty" ? band(x, g) : noiseBand(x, g, spread, true)) + (on("dots") ? dots(x, g) : "") + trendLine(x, g, usual)).join("");
+    const loose = pts.filter((p) => !inRun.has(p)).map((p) => `<circle class="loose" cx="${g.x(p.time)}" cy="${g.cy(p.weight)}" r="3" fill="var(--tealtx)"/>`).join("");
+    return { html: yGrid(g, on("labels")) + xLabels(g) + plotClip(g) + `<g clip-path="url(#plot)">${lines}${loose}</g>${nums}`, g, weekly: false };
+  }
   const area = !on("band") ? "" : settings.band === "certainty" ? band(pts, g) : noiseBand(pts, g, noiseSpread(all), !weekly);
   const marks = !on("dots") ? "" : weekly ? weekDots(weeklyMeans(pts), g) : dots(pts, g);
   const typical = typicalSd(all);
   const data = area + marks + (on("compare") ? compareLine(t0, t1, g) : "") + trendLine(pts, g, typical);
-  const html = yGrid(g, on("labels")) + xLabels(g) + (on("goal") ? goalLine(g) : "") + plotClip(g) + `<g clip-path="url(#plot)">${data}</g>`;
+  const html = yGrid(g, on("labels")) + xLabels(g) + goalStepLines(steps, g) + plotClip(g) + `<g clip-path="url(#plot)">${data}</g>` + nums;
   return { html, g, weekly };
 }
 
@@ -1085,54 +1207,56 @@ function chartWindow(all) {
 }
 
 /** The chosen range (30 d, 90 d, 1 year or all). */
+const EDGE = 0.04; // a bit more than the window, for the strip between the plot and the edge of the screen
 function rangeWindow(all, days = settings.range) {
   const end = Math.max(Date.now(), all[all.length - 1].time);
   const from = days ? end - days * DAY : all[0].time;
-  let pts = all.filter((p) => p.time >= from);
-  if (!pts.length) pts = all.slice(-1);
-  return { pts, t0: Math.min(from, pts[0].time), t1: end };
+  const i = all.findIndex((p) => p.time >= from), i0 = all.findIndex((p) => p.time >= from - (end - from) * EDGE);
+  if (i < 0) { const pts = all.slice(-1); return { pts, t0: Math.min(from, pts[0].time), t1: end }; }
+  return { pts: all.slice(Math.max(0, i0 - 1)), t0: from, t1: end }; // with the one before it, so the line comes in from the left edge
 }
 
 /** Points inside the view plus one on each side, so the lines run on to the edge (they are clipped there). */
 function zoomedWindow(all, w) {
-  let i0 = all.findIndex((p) => p.time >= w.t0);
+  const more = (w.t1 - w.t0) * EDGE;
+  let i0 = all.findIndex((p) => p.time >= w.t0 - more);
   if (i0 < 0) i0 = all.length;
   let i1 = i0;
-  while (i1 < all.length && all[i1].time <= w.t1) i1++;
+  while (i1 < all.length && all[i1].time <= w.t1 + more) i1++;
   return { pts: all.slice(Math.max(0, i0 - 1), Math.min(all.length, i1 + 1)), t0: w.t0, t1: w.t1 };
 }
 
 /** Weight axis: all weigh-ins and the trend band (outliers left out), plus the goal when it is near. */
-function weightRange(pts, withGoal = true) {
+function weightRange(pts, goals = []) {
   let lo = Infinity, hi = -Infinity;
   for (const p of pts) { if (!p.outlier) { lo = Math.min(lo, p.weight, p.trend - 2 * p.trendSd); hi = Math.max(hi, p.weight, p.trend + 2 * p.trendSd); } }
-  if (withGoal && settings.goal && settings.goal > lo - 3 && settings.goal < hi + 3) {
-    const m = maintaining() ? margin() : 0; // maintaining: the whole range in view
-    lo = Math.min(lo, settings.goal - m); hi = Math.max(hi, settings.goal + m);
-  }
+  const near = goals.filter((x) => x.w > lo - 3 && x.w < hi + 3);
+  for (const x of near) { lo = Math.min(lo, x.w - x.m); hi = Math.max(hi, x.w + x.m); } // with its whole margin
   lo = Math.floor(lo - 0.3); hi = Math.ceil(hi + 0.3); if (hi - lo < 2) { hi += 1; lo -= 1; }
   return { lo, hi };
 }
 
 const PAD = { L: 36, R: 10, T: 10, B: 24 };
 
-function chartGeometry(W, H, t0, t1, lo, hi) {
-  const { L, R, T, B } = PAD;
+/** The home chart runs from edge to edge: lines go all the way, the measurements stay just clear of the edges. */
+const WIDE_PAD = { ...PAD, L: 8, R: 8, T: 24 };
+function chartGeometry(W, H, t0, t1, lo, hi, wide) {
+  const { L, R, T, B } = wide ? WIDE_PAD : PAD;
   const x = (t) => L + (t - t0) / Math.max(t1 - t0, 1) * (W - L - R);
   const y = (v) => T + (hi - v) / (hi - lo) * (H - T - B);
   const cy = (v) => Math.max(T, Math.min(H - B, y(v)));
-  return { W, H, L, R, T, B, t0, t1, lo, hi, x, y, cy };
+  return { W, H, L, R, T, B, t0, t1, lo, hi, x, y, cy, wide, left: wide ? 0 : L, right: wide ? W : W - R };
 }
 
 /** Keeps the band, dots and lines inside the plot area. */
 function plotClip(g) {
-  return `<defs><clipPath id="plot"><rect x="${g.L}" y="0" width="${g.W - g.L - g.R + 6}" height="${g.H - g.B + 6}"/></clipPath></defs>`;
+  return `<defs><clipPath id="plot"><rect x="${g.left}" y="0" width="${g.right - g.left + 6}" height="${g.H - g.B + 6}"/></clipPath></defs>`;
 }
 
 function yGrid(g, labels = true) {
   let s = "";
   const step = Math.max(1, Math.ceil((g.hi - g.lo) / 5));
-  for (let v = Math.ceil(g.lo); v <= g.hi; v += step) s += `<line x1="${g.L}" x2="${g.W - g.R}" y1="${g.y(v)}" y2="${g.y(v)}" stroke="var(--line)"/>${labels ? `<text x="${g.L - 5}" y="${g.y(v) + 4}" text-anchor="end">${v}</text>` : ""}`;
+  for (let v = Math.ceil(g.lo); v <= g.hi; v += step) s += `<line x1="${g.left}" x2="${g.right}" y1="${g.y(v)}" y2="${g.y(v)}" stroke="var(--line)"/>${labels && !g.wide ? `<text x="${g.L - 5}" y="${g.y(v) + 4}" text-anchor="end">${v}</text>` : ""}`;
   return s;
 }
 
@@ -1146,6 +1270,13 @@ function timeTicks(t0, t1) {
 }
 
 /** Time labels, thinned out so they are at least ~60 px apart. */
+/** The numbers of a wide chart: inside it, on their lines, over the data. */
+function wideLabels(g) {
+  let s = "";
+  const step = Math.max(1, Math.ceil((g.hi - g.lo) / 5));
+  for (let v = Math.ceil(g.lo); v <= g.hi; v += step) s += `<text class="ylab" x="16" y="${g.y(v) - 5}">${v}</text>`;
+  return s;
+}
 function xLabels(g) {
   const ticks = timeTicks(g.t0, g.t1);
   const every = Math.ceil(ticks.length / Math.max(1, Math.floor((g.W - g.L) / 60)));
@@ -1155,16 +1286,55 @@ function xLabels(g) {
   return s;
 }
 
+/** What your goal was between two moments, oldest first; the one you have now has now: true. from is null when the start is not known. */
+function goalsBetween(t0, t1) {
+  const all = (settings.goals || []).filter((x) => !x.from || x.to - x.from >= DAY).reverse().map((x) => ({ ...x, m: x.margin || 0 })); // oldest first, without the ones you only tried out
+  const last = all[all.length - 1];
+  if (settings.goal) all.push({ w: settings.goal, from: settings.goalSince || (last ? last.to : 0), to: Infinity, maint: maintaining(), m: maintaining() ? margin() : 0, now: true });
+  return all.filter((x) => x.to > t0 && (x.from || 0) < t1);
+}
+
+function goalSteps(goals, g) {
+  // where each one is drawn; the one you have now stays visible when you only just set it
+  const at = goals.map((x) => {
+    const x2 = x.to >= g.t1 ? g.right : g.x(x.to);
+    const x1 = x.from === null ? Math.max(g.left, x2 - 40) : x.from <= g.t0 ? g.left : g.x(x.from);
+    return { ...x, x1: x.now ? Math.min(x1, g.right - 30) : x1, x2 };
+  });
+  at.forEach((x, i) => { const next = at[i + 1]; if (next && next.x1 - x.x2 < 6) x.x2 = Math.max(x.x1, next.x1); });
+  return at;
+}
+/** Your goal as it was over time: a line that steps where you changed it. */
+function goalStepLines(steps, g) {
+  const inView = (w) => w >= g.lo && w <= g.hi, clip = (w) => g.y(Math.max(g.lo, Math.min(g.hi, w)));
+  return steps.map((x, i) => {
+    const color = x.maint ? "var(--ok)" : "var(--claret)", next = steps[i + 1];
+    return (x.m && x.w + x.m > g.lo && x.w - x.m < g.hi ? `<rect x="${x.x1}" y="${clip(x.w + x.m)}" width="${x.x2 - x.x1}" height="${clip(x.w - x.m) - clip(x.w + x.m)}" style="fill:var(--ok)" opacity=".1"/>` : "")
+      + (inView(x.w) ? `<line class="goal${x.now ? " now" : ""}" x1="${x.x1}" x2="${x.x2}" y1="${g.y(x.w)}" y2="${g.y(x.w)}" stroke="${color}" stroke-width="2" stroke-opacity="${x.now ? 0.85 : 0.6}"/>` : "")
+      + (next && Math.abs(next.x1 - x.x2) < 1 && clip(x.w) !== clip(next.w) ? `<line class="step" x1="${next.x1}" x2="${next.x1}" y1="${clip(x.w)}" y2="${clip(next.w)}" stroke="${color}" stroke-width="2" stroke-opacity=".6"/>` : "");
+  }).join("");
+}
+/** The weight of each goal, at the end of its line. */
+function goalStepLabels(steps, g) {
+  const used = [];
+  return steps.slice().reverse().filter((x) => x.w >= g.lo && x.w <= g.hi && (x.now || x.x2 - x.x1 > 34)).map((x) => {
+    const x2 = Math.min(x.x2, g.W - (g.wide ? 16 : g.R)), y = g.y(x.w) - 5;
+    if (used.some((u) => Math.abs(u.y - y) < 13 && Math.abs(u.x2 - x2) < 32)) return "";
+    used.push({ x2, y });
+    return `<text class="ylab" x="${x2}" y="${y}" text-anchor="end" style="fill:${x.maint ? "var(--ok)" : "var(--claret)"}">${nf(x.w)}</text>`;
+  }).join("");
+}
+
 function goalLine(g) {
   const goal = settings.goal;
   if (goal && maintaining()) { // the target as a band: its margin
     const m = margin(); if (goal + m < g.lo || goal - m > g.hi) return "";
     const y1 = g.y(Math.min(goal + m, g.hi)), y2 = g.y(Math.max(goal - m, g.lo));
-    return `<rect x="${g.L}" y="${y1}" width="${g.W - g.R - g.L}" height="${y2 - y1}" style="fill:var(--ok)" opacity=".1"/>`
-      + (goal >= g.lo && goal <= g.hi ? `<line x1="${g.L}" x2="${g.W - g.R}" y1="${g.y(goal)}" y2="${g.y(goal)}" stroke="var(--ok)" stroke-opacity=".55" stroke-dasharray="4 4"/>` : "");
+    return `<rect x="${g.left}" y="${y1}" width="${g.right - g.left}" height="${y2 - y1}" style="fill:var(--ok)" opacity=".1"/>`
+      + (goal >= g.lo && goal <= g.hi ? `<line x1="${g.left}" x2="${g.right}" y1="${g.y(goal)}" y2="${g.y(goal)}" stroke="var(--ok)" stroke-opacity=".55" stroke-dasharray="4 4"/>` : "");
   }
   if (!(goal && goal >= g.lo && goal <= g.hi)) return "";
-  return `<line x1="${g.L}" x2="${g.W - g.R}" y1="${g.y(goal)}" y2="${g.y(goal)}" stroke="var(--claret)" stroke-dasharray="4 4"/>`;
+  return `<line x1="${g.left}" x2="${g.right}" y1="${g.y(goal)}" y2="${g.y(goal)}" stroke="var(--claret)" stroke-dasharray="4 4"/>`;
 }
 
 /** The ± 2 sd band around the trend. */
@@ -1284,8 +1454,8 @@ function renderList(res) {
   const rows = (calDay ? month.filter((m) => dayKey(m.t) === calDay) : month).slice().reverse();
   const title = calDay ? new Date(rows[0] ? rows[0].t : calMonth).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" }) : calMonth === monthStart(Date.now()) ? "This month" : new Date(calMonth).toLocaleDateString(undefined, { month: "long" });
   $("listTitle").textContent = title.charAt(0).toUpperCase() + title.slice(1);
-  $("listAll").hidden = !calDay;
-  $("list").innerHTML = rows.length ? rows.map((m) => listRow(m, byTime.get(m.t))).join("") : `<li class="none">No weigh-ins this month</li>`;
+  $("listAll").hidden = !calDay; $("calSum").hidden = !!calDay || !rows.length;
+  $("list").innerHTML = rows.length ? (calDay ? rows.map((m) => listRow(m, byTime.get(m.t))).join("") : weekRows(rows, byTime)) : `<li class="none">No weigh-ins this month</li>`;
 }
 
 /** The calendar grid: weeks from Monday, each weighed day with its weight (the last of that day). */
@@ -1344,15 +1514,40 @@ function bindCalendarSwipe() {
 }
 
 function listRow(m, p) {
-  const d = new Date(m.t);
-  const when = d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }) + " " + d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
-  const sub = p ? (p.outlier ? "outlier, not counted" : `trend ${nf(p.trend)} kg`) : "";
-  return `<li class="${p && p.outlier ? "out" : ""}" data-edit="${esc(m.id)}" tabindex="0" aria-label="Edit the weigh-in of ${esc(when)}"><div>${esc(when)}${sourceTag(m)}<small>${esc(sub)}</small></div><b>${nf(m.w)}</b><button class="x" data-id="${esc(m.id)}" type="button" aria-label="Delete">×</button></li>`;
+  const d = new Date(m.t), fat = settings.fat ? fatAt(m.t) : null;
+  const day = d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+  // exactly midnight: the source only knew the day
+  const time = d.getHours() || d.getMinutes() ? d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) : "";
+  const sub = [time, sourceText(m)].filter(Boolean).join(" · "), out = p && p.outlier;
+  const cls = [out ? "out" : "", dayKey(m.t) === dayKey(Date.now()) ? "today" : ""].filter(Boolean).join(" ");
+  const label = `${day}${time ? ` ${time}` : ""}, ${nf(m.w)} kg${fat === null ? "" : `, ${nf(fat)}% body fat`}. Edit or delete`;
+  return `<li class="${cls}" data-edit="${esc(m.id)}" role="button" tabindex="0" aria-label="${esc(label)}">`
+    + `<div class="day"><b>${d.getDate()}</b><small>${esc(d.toLocaleDateString(undefined, { weekday: "short" }))}</small></div>`
+    + `<div><div class="val"><b>${nf(m.w)}</b><i>kg</i>${fat === null ? "" : `<span class="fat">${nf(fat)}% fat</span>`}</div><small>${esc(sub) || "&nbsp;"}</small></div>`
+    + (p ? `<div class="tr">${out ? "outlier" : nf(p.trend)}<small>${out ? "not counted" : "trend"}</small></div>` : "<div></div>") + "</li>";
+}
+/** The Monday that starts the week of t. */
+function weekStart(t) { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 6) % 7).getTime(); }
+/** Weigh-ins, newest first, under a line per week with the average of that whole week. */
+function weekRows(rows, byTime) {
+  let html = "", current = null;
+  for (const m of rows) {
+    const w = weekStart(m.t);
+    if (w !== current) {
+      current = w;
+      const a = new Date(w), end = new Date(a.getFullYear(), a.getMonth(), a.getDate() + 7).getTime(), b = new Date(end - 1);
+      const name = (d) => d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+      const ws = items.filter((x) => x.t >= w && x.t < end && !(byTime.get(x.t) || {}).outlier).map((x) => x.w);
+      const title = w === weekStart(Date.now()) ? "This week" : `${a.getMonth() === b.getMonth() ? a.getDate() : name(a)} – ${name(b)}`;
+      html += `<li class="week"><span>${esc(title)}</span>${ws.length > 1 ? `<span>average <b>${nf(ws.reduce((x, y) => x + y, 0) / ws.length)} kg</b></span>` : ""}</li>`;
+    }
+    html += listRow(m, byTime.get(m.t));
+  }
+  return html;
 }
 
-function sourceTag(m) {
-  if (m.src === "hc") return `<span class="src">${esc(sourceName(m.origin))}</span>`;
-  return m.pending ? '<span class="src">syncing…</span>' : "";
+function sourceText(m) {
+  return m.src === "hc" ? sourceName(m.origin) : m.pending ? "syncing…" : "";
 }
 
 // ---------- Toast with undo ----------
@@ -1537,6 +1732,18 @@ function useCurrentPace() {
   whatIfPace = Math.round(last.slopePerWeek * 100) / 100; savePlan(); renderWhatIf(last);
 }
 
+/** Your goal, at the top of Predictions: also there before there is enough to predict. */
+function renderGoalCard() {
+  const mode = planMode(), maint = mode === "maintain", keep = (id, text) => { if (document.activeElement !== $(id)) $(id).value = text; };
+  for (const b of $("planMode").children) b.classList.toggle("on", b.dataset.m === mode);
+  $("marginRow").hidden = !maint; $("maintainNote").hidden = !maint;
+  $("whatIfGoalL").textContent = maint ? "Target weight" : "Goal weight";
+  keep("whatIfGoal", settings.goal ? nf(settings.goal) : ""); keep("marginN", nf(margin()));
+  $("sinceRow").hidden = !settings.goal;
+  if (settings.goal) $("since").innerHTML = startPicker(-1, settings.goalSince, Date.now(), settings.goalSince ? shortDate(settings.goalSince) : "Set start date");
+  renderOldGoals();
+}
+
 /** Forecast at a future time with the chosen method (the Kalman filter has its own forecast). */
 function forecastAt(at) {
   return settings.method === "kalman" ? forecast(lastData, at, { params: lastParams }) : forecastFromResult(lastRes, at);
@@ -1546,6 +1753,7 @@ const dateLong = (ms) => new Date(ms).toLocaleDateString(undefined, { day: "nume
 const signed = (x, d = 2) => { const r = Math.abs(x) < 0.5 * 10 ** -d ? 0 : x; return `${r > 0 ? "+" : ""}${nf(r, d)}`; };
 
 function renderPredictions() {
+  renderGoalCard();
   const last = lastRes && lastRes.points[lastRes.points.length - 1];
   const enough = last && lastRes.points.length >= 7;
   $("predEmpty").hidden = !!enough;
@@ -1583,7 +1791,7 @@ const monthYear = (ms) => new Date(ms).toLocaleDateString(undefined, { month: "l
 function goalPrediction(last) {
   const goal = settings.goal;
   $("predGoalH").textContent = maintaining() ? "Staying on target" : "When you reach your goal";
-  if (!goal) return `<p class="note">Set a goal weight in the Goal planner below to see when you will reach it.</p>`;
+  if (!goal) return `<p class="note">Set a goal weight above to see when you will reach it.</p>`;
   if (maintaining()) {
     const { d } = targetGap(last.trend);
     return `<div class="big2">${Math.abs(d) < 0.05 ? "On target" : `${signedMinus(d, 1)} kg`}</div><p class="note">${targetSentence(last)} ${driftSentence(last)}</p>`;
@@ -1676,11 +1884,8 @@ function renderZone(last, pace) {
 }
 
 function renderWhatIf(last) {
-  const mode = planMode(), maint = mode === "maintain";
-  for (const b of $("planMode").children) b.classList.toggle("on", b.dataset.m === mode);
+  const maint = planMode() === "maintain";
   $("planCtl").hidden = maint; $("wiKey").hidden = maint;
-  $("marginRow").hidden = !maint; $("maintainNote").hidden = !maint;
-  $("whatIfGoalL").textContent = maint ? "Target weight" : "Goal weight";
   if (maint) { renderMaintainPlan(last); return; }
   const pace = whatIfPace, real = pace * whatIfStick / 100;
   renderZone(last, pace);
@@ -1692,7 +1897,6 @@ function renderWhatIf(last) {
   $("whatIfStickV").textContent = `${whatIfStick}%`;
   $("whatIfStickK").textContent = `${whatIfStick}%`;
   const fill = (id, text) => { if (document.activeElement !== $(id)) $(id).value = text; };
-  fill("whatIfGoal", settings.goal ? nf(settings.goal) : "");
   fill("whatIfN", signed(pace)); fill("whatIfKcalN", kcalSigned(pace).replace(" kcal", "")); fill("whatIfStickN", String(whatIfStick));
   // the goal dates are under the chart; here only what the chart cannot show
   const lines = [], real100 = whatIfStick === 100;
@@ -1722,8 +1926,6 @@ function renderWhatIf(last) {
 
 /** The Goal planner when maintaining: the target, its margin, and where your trend is. */
 function renderMaintainPlan(last) {
-  const keep = (id, text) => { if (document.activeElement !== $(id)) $(id).value = text; };
-  keep("whatIfGoal", settings.goal ? nf(settings.goal) : ""); keep("marginN", nf(margin()));
   $("whatIfResult").innerHTML = settings.goal ? esc(targetSentence(last)) : "";
   $("whatIfResult").hidden = !settings.goal;
   $("whatIfText").textContent = settings.goal
@@ -1833,14 +2035,27 @@ function drawForecastChart(last) {
 // ---------- Navigation: tab bar and pages ----------
 let currentPage = null;
 const TAB_PAGES = ["list", "predict", "more"];
-const MORE_PAGES = ["trend", "health", "data", "debug"]; // opened from Settings; back returns there
+const MORE_PAGES = ["trend", "health", "data", "colors", "debug"]; // opened from Settings; back returns there
 
-function openPage(name) {
+/** Opens a page, coming in as `anim`: push (a page from Settings), pop (back to Settings) or fade (a tab page). */
+function openPage(name, anim) {
+  showHome(!currentPage); // from page to page: home, under them, must not shine through while the new one fades in
   if (currentPage) $(`page-${currentPage}`).hidden = true;
   currentPage = name;
   $(`page-${name}`).hidden = false;
+  pageIn($(`page-${name}`), anim || (MORE_PAGES.includes(name) ? "push" : "fade"));
   $(`page-${name}`).scrollTop = 0;
   markTab(MORE_PAGES.includes(name) ? "more" : name);
+  fillPage(name);
+}
+
+/** Home lies under the pages. */
+function showHome(on) {
+  for (const el of tabParts("home")) el.style.visibility = on ? "" : "hidden";
+}
+
+/** What a page shows, as it is now. */
+function fillPage(name) {
   if (name === "debug") renderDebug();
   if (name === "predict") renderPredictions();
   if (name === "more") renderAbout();
@@ -1849,9 +2064,37 @@ function openPage(name) {
 function closePage() {
   if (!currentPage) return;
   const from = currentPage;
-  $(`page-${from}`).hidden = true;
+  if (MORE_PAGES.includes(from)) { openPage("more", "pop"); return; }
   currentPage = null;
-  if (MORE_PAGES.includes(from)) openPage("more"); else markTab("home");
+  showHome(true);
+  pageOut($(`page-${from}`), "fade");
+  markTab("home");
+}
+
+function pageIn(el, anim) {
+  el.classList.remove("in-push", "in-pop", "in-fade", "out-push", "out-fade");
+  void el.offsetWidth; // restart the animation
+  el.classList.add(`in-${anim}`);
+  el.addEventListener("animationend", () => el.classList.remove(`in-${anim}`), { once: true });
+}
+
+/** Lets a page go (back to the trend screen), hidden once it has faded. */
+function pageOut(el, anim) {
+  el.classList.remove("in-push", "in-pop", "in-fade");
+  if (document.documentElement.classList.contains("noanim")) { el.hidden = true; return; }
+  el.classList.add(`out-${anim}`);
+  const done = () => { if (!el.classList.contains(`out-${anim}`)) return; el.classList.remove(`out-${anim}`); if (currentPage !== el.id.slice(5)) el.hidden = true; };
+  el.addEventListener("animationend", done, { once: true });
+  const scale = Number(getComputedStyle(document.documentElement).getPropertyValue("--anim")) || 1;
+  setTimeout(done, 200 * scale + 150); // in case the animation never runs
+}
+
+/** Animations follow the phone's animation speed (--anim multiplies every duration); off means none. */
+function applyAnimScale() {
+  let s = 1;
+  try { if (window.Android && Android.animationScale) s = Number(Android.animationScale()); } catch (e) { /* normal speed */ }
+  document.documentElement.style.setProperty("--anim", String(s));
+  document.documentElement.classList.toggle("noanim", s === 0 || matchMedia("(prefers-reduced-motion: reduce)").matches);
 }
 
 function markTab(tab) {
@@ -1864,9 +2107,97 @@ function onTab(e) {
   const tab = b.dataset.tab;
   if (TAB_PAGES.includes(tab)) { openPage(tab); return; }
   if (tab === "add") { openSheet(); return; }
-  if (currentPage) { $(`page-${currentPage}`).hidden = true; currentPage = null; }
+  if (currentPage) { const el = $(`page-${currentPage}`); currentPage = null; showHome(true); pageOut(el, "fade"); }
   markTab("home");
   window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+// ---------- Swiping between the tabs ----------
+const SWIPE_TABS = ["home", ...TAB_PAGES]; // as in the tab bar
+/** These use a sideways move themselves, or lie over the page. */
+const OWN_SWIPE = "#chart, #cal, input, textarea, select, #tabbar, #sheet, .sheet, #sheetScrim, #toast";
+
+/** What moves for a tab: its page, or for home everything in front of the first page. */
+function tabParts(tab) {
+  if (tab !== "home") return [$(`page-${tab}`)];
+  const all = [...document.body.children];
+  return all.slice(0, all.findIndex((el) => el.classList.contains("page")));
+}
+
+/**
+ * Swipe sideways to the tab next to this one: both follow the finger. Let go past a quarter of the
+ * screen, or with a flick, and it goes on; else it springs back. Not on the pages inside Settings.
+ */
+function bindTabSwipe() {
+  let x0 = null, y0 = 0, t0 = 0, side = false, from = 0, to = -1, timer = 0;
+  const w = () => document.documentElement.clientWidth;
+  const move = (tab, x, ms) => {
+    for (const el of tabParts(tab)) { el.style.transition = ms ? `transform ${ms}ms cubic-bezier(.2,.8,.2,1)` : "none"; el.style.transform = `translateX(${x}px)`; }
+  };
+  /** Everything in its place: only the current tab, without what the swipe set. */
+  const settle = () => {
+    clearTimeout(timer); timer = 0;
+    for (const tab of SWIPE_TABS) for (const el of tabParts(tab)) {
+      el.style.transition = el.style.transform = el.style.visibility = "";
+      if (tab !== "home") el.hidden = tab !== currentPage;
+    }
+  };
+  /** Puts the tab on that side next to this one. */
+  const show = (i) => {
+    if (i === to) return;
+    if (to >= 0 && SWIPE_TABS[to] !== "home") $(`page-${SWIPE_TABS[to]}`).hidden = true;
+    to = SWIPE_TABS[i] ? i : -1;
+    const tab = SWIPE_TABS[to], home = tab === "home" || from === 0;
+    showHome(home);
+    if (!tab || tab === "home") return;
+    const el = $(`page-${tab}`);
+    el.classList.remove("in-push", "in-pop", "in-fade", "out-push", "out-fade");
+    el.hidden = false;
+    el.scrollTop = 0;
+    fillPage(tab);
+  };
+  const end = (go) => {
+    const ms = document.documentElement.classList.contains("noanim") ? 0 : 260 * (Number(document.documentElement.style.getPropertyValue("--anim")) || 1);
+    const dir = to > from ? 1 : -1;
+    if (go) { currentPage = to === 0 ? null : SWIPE_TABS[to]; markTab(SWIPE_TABS[to]); }
+    if (!ms) { settle(); return; }
+    move(SWIPE_TABS[from], go ? -dir * w() : 0, ms);
+    if (to >= 0) move(SWIPE_TABS[to], go ? 0 : dir * w(), ms);
+    timer = setTimeout(settle, ms + 30);
+  };
+  document.addEventListener("touchstart", (e) => {
+    if (side && x0 !== null) { x0 = null; end(false); return; } // a second finger: back
+    x0 = null; side = false;
+    if (e.touches.length !== 1 || e.target.closest(OWN_SWIPE) || sheetOpen() || shareSheetOpen()) return;
+    from = SWIPE_TABS.indexOf(currentPage || "home");
+    if (from < 0) return; // a page inside Settings
+    if (timer) settle();
+    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = e.timeStamp; to = -1;
+  }, { passive: true });
+  document.addEventListener("touchmove", (e) => {
+    if (x0 === null) return;
+    const dx = e.touches[0].clientX - x0, dy = e.touches[0].clientY - y0;
+    if (!side) {
+      if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { x0 = null; return; } // scrolling the page
+      if (Math.abs(dx) < 12) return;
+      side = true;
+      for (const el of tabParts(SWIPE_TABS[from])) el.classList.remove("in-push", "in-pop", "in-fade");
+    }
+    const dir = dx < 0 ? 1 : -1;
+    show(from + dir);
+    const x = to < 0 ? dx * 0.2 : Math.max(-w(), Math.min(w(), dx)); // nothing further: it only gives a little
+    move(SWIPE_TABS[from], x);
+    if (to >= 0) move(SWIPE_TABS[to], x + dir * w());
+  }, { passive: true });
+  document.addEventListener("touchend", (e) => {
+    if (x0 === null) return;
+    const dx = e.changedTouches[0].clientX - x0, fast = Math.abs(dx) / Math.max(1, e.timeStamp - t0) > 0.5 && Math.abs(dx) > 40;
+    x0 = null;
+    if (!side) return;
+    side = false;
+    end(to >= 0 && (Math.abs(dx) >= w() * 0.25 || fast));
+  }, { passive: true });
+  document.addEventListener("touchcancel", () => { if (x0 !== null && side) end(false); x0 = null; side = false; }, { passive: true });
 }
 
 // ---------- Share as a picture ----------
@@ -1876,12 +2207,13 @@ const CARD_W = 1080, CARD_H = 1350; // 4:5, fits a phone screen and chat apps
 function cardColors() {
   const cs = getComputedStyle(document.documentElement);
   const v = (n) => cs.getPropertyValue(n).trim();
-  return { bg: v("--bg"), card: v("--card"), ink: v("--ink"), mute: v("--mute"), tealtx: v("--tealtx"), teal: v("--teal"), line: v("--line") };
+  return { bg: v("--bg"), card: v("--card"), ink: v("--ink"), mute: v("--mute"), tealtx: v("--tealtx"), teal: v("--teal"), onteal: v("--onteal") || "#fff", line: v("--line") };
 }
 
 /** What goes on the picture; kept between shares. */
 const SHARE_DEFAULTS = { period: "screen", weight: true, pace: true, kcal: true, stats: true, goal: true, chart: true, dots: true, band: true };
-const shareOpts = () => ({ ...SHARE_DEFAULTS, ...(settings.share || {}) });
+let shareFat = false; // share body fat instead of weight; starts as what the chart shows
+const shareOpts = () => ({ ...SHARE_DEFAULTS, ...(settings.share || {}), fat: shareFat && !!fatRes });
 
 /** The time window for the picture: what is on screen, or a fixed period. */
 function shareWindow(all, period) {
@@ -1899,7 +2231,8 @@ function windowStats(pts, t0, t1) {
 /** The chart as a standalone SVG image: CSS variables filled in, fonts set, drawn large to stay sharp. */
 function chartImage(c, win, o, W, H) {
   const cs = getComputedStyle(document.documentElement);
-  const { html } = chartMarkup(lastRes.points, win, W, H, { dots: o.dots, band: o.band, labels: o.weight, goal: o.goal && o.weight, compare: false });
+  const { html } = o.fat ? chartMarkup(fatRes.points, win, W, H, { dots: o.dots, band: o.band, goal: false, compare: false, thin: fatThin(win) })
+    : chartMarkup(lastRes.points, win, W, H, { dots: o.dots, band: o.band, labels: o.weight, goal: o.goal && o.weight, compare: false });
   const xml = (`<svg xmlns="http://www.w3.org/2000/svg" width="${W * 4}" height="${H * 4}" viewBox="0 0 ${W} ${H}">`
     + `<style>text{font:11.5px Roboto,system-ui,sans-serif;fill:${c.mute}}</style>${html}</svg>`)
     .replace(/var\((--[a-z0-9]+)\)/gi, (m, n) => cs.getPropertyValue(n).trim() || "#888");
@@ -1921,10 +2254,10 @@ function drawMark(ctx, x, y, size, c) {
   ctx.save();
   ctx.fillStyle = c.teal; roundRect(ctx, x, y, size, size, size * 0.3); ctx.fill();
   const k = size / 68; ctx.translate(x - 20 * k, y - 20 * k); ctx.scale(k, k);
-  ctx.strokeStyle = "#fff"; ctx.lineCap = "round";
+  ctx.strokeStyle = c.onteal; ctx.lineCap = "round";
   ctx.lineWidth = 5; roundRect(ctx, 25, 25, 58, 58, 16); ctx.stroke();
   ctx.lineWidth = 5.5; ctx.stroke(new Path2D("M36 64C46 60 52 52 60 50S68 46 72 44"));
-  ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(54, 36, 3.2, 0, 7); ctx.fill();
+  ctx.fillStyle = c.onteal; ctx.beginPath(); ctx.arc(54, 36, 3.2, 0, 7); ctx.fill();
   ctx.restore();
 }
 
@@ -1937,8 +2270,8 @@ const shortDate = (ms) => new Date(ms).toLocaleDateString(undefined, { day: "num
  * change over the period and the chart has no weight axis, so nobody can read your weight.
  */
 async function drawShareCard(o) {
-  const c = cardColors(), all = lastRes.points, last = all[all.length - 1];
-  const win = shareWindow(all, o.period), st = windowStats(win.pts, win.t0, win.t1);
+  const c = cardColors(), fat = !!o.fat, all = (fat ? fatRes : lastRes).points, last = all[all.length - 1];
+  const win = shareWindow(all, o.period), st = windowStats(win.pts, win.t0, win.t1), thin = fat && fatThin(win), some = thin && fatStretches(win.pts).length > 0;
   const cv = document.createElement("canvas"); cv.width = CARD_W; cv.height = CARD_H;
   const ctx = cv.getContext("2d"), P = 72;
   ctx.fillStyle = c.bg; ctx.fillRect(0, 0, CARD_W, CARD_H);
@@ -1949,9 +2282,18 @@ async function drawShareCard(o) {
   };
   text("Weight trend", P + 100, P + 50, 38, c.ink, 700);
   text(new Date().toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" }), CARD_W - P, P + 50, 30, c.mute, 500, "right");
+  const signed1 = (x) => (fat ? `${x >= 0.05 ? "+" : x <= -0.05 ? "−" : ""}${nf(Math.abs(x))} points` : kgSigned(x));
   let y = 290;
   // the big number: trend weight, or the change when the weight is hidden
-  if (o.weight) {
+  if (fat) { // with too few measurements for a trend: about where you are, and no change
+    const inside = win.pts.filter((p) => p.time >= win.t0 && p.time <= win.t1), seen = inside.length ? inside : [last];
+    text(thin ? "Body fat, about" : "Body fat", P, y, 34, c.mute, 500);
+    const w = text(nf(thin ? seen.reduce((a, p) => a + p.weight, 0) / seen.length : last.trend), P - 8, y + 190, 210, c.ink, 700);
+    text("%", P + w + 14, y + 190, 80, c.mute, 500);
+    y += 270;
+    if (o.stats && thin) { text(`${seen.length} ${seen.length === 1 ? "measurement" : "measurements"}, ${some ? "with a trend where there are enough" : "not enough for a trend"}`, P, y, 30, c.mute); y += 50; }
+    else if (o.stats && st) { text(`Average ${nf(st.avg)}% · Change ${signed1(st.diff)}  (${shortDate(st.from)} – ${shortDate(st.to)})`, P, y, 30, c.mute); y += 50; }
+  } else if (o.weight) {
     text("Trend weight", P, y, 34, c.mute, 500);
     const w = text(nf(last.trend), P - 8, y + 190, 210, c.ink, 700);
     text("kg", P + w + 14, y + 190, 56, c.mute, 500);
@@ -1962,18 +2304,21 @@ async function drawShareCard(o) {
     y += 270;
   }
   // pace: kg per week and/or kcal per day
-  if ((o.pace || o.kcal) && all.length >= 3) {
+  if (!fat && (o.pace || o.kcal) && all.length >= 3) {
+    // over the chosen time, like the average and the change; your current pace when that time is too short to tell
+    const span = st ? (st.to - st.from) / (7 * DAY) : 0, over = span >= 1, pace = over ? st.diff / span : last.slopePerWeek;
+    text(over ? `Average pace, ${shortDate(st.from)} – ${shortDate(st.to)}` : "Current pace", P, y - 6, 30, c.mute, 500); y += 46;
     let x = P;
     const piece = (t, color, weight) => { x += text(t, x, y, 40, color, weight); };
-    if (o.pace) { piece(`${last.slopePerWeek < 0 ? "▼" : "▲"} ${nf(Math.abs(last.slopePerWeek), 2)} kg`, c.tealtx, 700); piece(" per week", c.mute, 400); }
+    if (o.pace) { piece(`${pace < 0 ? "▼" : "▲"} ${nf(Math.abs(pace), 2)} kg`, c.tealtx, 700); piece(" per week", c.mute, 400); }
     if (o.pace && o.kcal) piece(" · ", c.mute, 400);
-    if (o.kcal) { piece(kcalSigned(last.slopePerWeek), c.tealtx, 700); piece(" per day", c.mute, 400); }
+    if (o.kcal) { piece(kcalSigned(pace), c.tealtx, 700); piece(" per day", c.mute, 400); }
     y += 58;
   }
   // goal date or forecast (both give away the weight, so only with it)
-  if (o.goal && o.weight && settings.goal && $("fc").textContent) { text(`${$("fcL").textContent}: ${$("fc").textContent}`, P, y, 34, c.mute); y += 54; }
+  if (!fat && o.goal && o.weight && settings.goal && $("fc").textContent) { text(`${$("fcL").textContent}: ${$("fc").textContent}`, P, y, 34, c.mute); y += 54; }
   // average and change for the period
-  if (o.stats && st && (o.weight || o.chart)) {
+  if (!fat && o.stats && st && (o.weight || o.chart)) {
     const parts = [o.weight ? `Average ${nf(st.avg)} kg` : "", o.weight ? `Change ${kgSigned(st.diff)}` : ""].filter(Boolean);
     if (parts.length) { text(`${parts.join(" · ")}  (${shortDate(st.from)} – ${shortDate(st.to)})`, P, y, 30, c.mute); y += 50; }
   }
@@ -1983,13 +2328,13 @@ async function drawShareCard(o) {
     if (h > 200) {
       ctx.fillStyle = c.card; roundRect(ctx, P - 24, top, CARD_W - 2 * P + 48, h, 40); ctx.fill();
       text(`${shortDate(win.t0)} – ${shortDate(win.t1)}`, P + 12, top + 60, 30, c.mute, 500);
-      if (st) text(kgSigned(st.diff), CARD_W - P - 12, top + 60, 36, c.ink, 700, "right");
+      if (st && !thin) text(signed1(st.diff), CARD_W - P - 12, top + 60, 36, c.ink, 700, "right");
       const iw = CARD_W - 2 * P, ih = h - 110, W = 360, H = Math.round(360 * ih / iw);
       const img = await chartImage(c, win, o, W, H);
       ctx.drawImage(img, P, top + 90, iw, ih);
     }
   }
-  text("Trend without the daily noise · Weight trend", CARD_W / 2, CARD_H - 46, 28, c.mute, 400, "center");
+  text(thin ? "Weight trend" : "Trend without the daily noise · Weight trend", CARD_W / 2, CARD_H - 46, 28, c.mute, 400, "center");
   return cv;
 }
 
@@ -2015,6 +2360,12 @@ function renderShareControls() {
   const o = shareOpts();
   for (const b of $("shareChips").children) b.classList.toggle("on", b.dataset.p === String(o.period));
   for (const el of $("shareToggles").querySelectorAll("input")) el.checked = !!o[el.dataset.opt];
+  $("shareKind").hidden = !fatRes;
+  for (const b of $("shareKind").children) b.classList.toggle("on", (b.dataset.k === "fat") === o.fat);
+  const row = (k) => $("shareToggles").querySelector(`[data-opt="${k}"]`).closest("label"); // only what is about body fat
+  for (const k of ["weight", "pace", "kcal", "goal"]) row(k).hidden = o.fat;
+  for (const k of ["dots", "band"]) row(k).hidden = o.fat && !fatStretches(shareWindow(fatRes.points, o.period).pts).length;
+  row("dots").querySelector("span").textContent = o.fat ? "Measurements in the chart" : "Weigh-ins in the chart";
   // options that depend on others
   const dep = (k, on) => { const el = $("shareToggles").querySelector(`[data-opt="${k}"]`); el.disabled = !on; el.closest("label").classList.toggle("off", !on); };
   dep("goal", o.weight); dep("dots", o.chart); dep("band", o.chart);
@@ -2030,12 +2381,13 @@ function schedulePreview() {
   }, 60);
 }
 
-function setShareOpt(k, v) { settings.share = { ...shareOpts(), [k]: v }; persist(); renderShareControls(); schedulePreview(); }
+function setShareOpt(k, v) { settings.share = { ...shareOpts(), [k]: v }; delete settings.share.fat; persist(); renderShareControls(); schedulePreview(); }
 
 const shareSheetOpen = () => $("shareSheet").classList.contains("on");
 
 function openShareSheet() {
   if (!lastRes || !lastRes.points.length) return;
+  shareFat = fatChart();
   renderShareControls(); schedulePreview();
   $("shareSheet").hidden = false; $("sheetScrim").classList.add("on");
   $("shareSheet").scrollTop = 0;
@@ -2197,24 +2549,24 @@ function clampView(t0, t1, all) {
 
 function setView(t0, t1) {
   if (!lastRes || !lastRes.points.length) return;
-  view = clampView(t0, t1, lastRes.points);
+  view = clampView(t0, t1, chartRes().points);
   syncChips();
   if (drawQueued) return;
   drawQueued = true;
-  requestAnimationFrame(() => { drawQueued = false; drawChart(lastRes); });
+  requestAnimationFrame(() => { drawQueued = false; drawChart(chartRes()); });
 }
 
-function resetView() { view = null; syncChips(); if (lastRes) drawChart(lastRes); }
+function resetView() { view = null; syncChips(); if (lastRes) drawChart(chartRes()); }
 
 /** The time span on screen right now. */
 function currentWindow() {
-  const { t0, t1 } = chartWindow(lastRes.points);
+  const { t0, t1 } = chartWindow(chartRes().points);
   return { t0, t1 };
 }
 
-const plotWidth = () => $("chart").clientWidth - PAD.L - PAD.R;
+const plotWidth = () => $("chart").clientWidth - WIDE_PAD.L - WIDE_PAD.R;
 /** Horizontal position inside the plot area, from 0 (left) to 1 (right). */
-const plotFraction = (clientX) => (clientX - $("chart").getBoundingClientRect().left - PAD.L) / plotWidth();
+const plotFraction = (clientX) => (clientX - $("chart").getBoundingClientRect().left - WIDE_PAD.L) / plotWidth();
 
 function startGesture() {
   gestureStart = { win: currentWindow(), pts: [...pointers.values()].map((p) => ({ ...p })) };
@@ -2387,18 +2739,118 @@ function wipeLocal() {
 
 function selectRange(e) {
   const b = e.target.closest("button"); if (!b) return;
-  settings.range = +b.dataset.d; view = null; persist(); syncChips(); drawChart(lastRes);
+  settings.range = +b.dataset.d; view = null; persist(); syncChips(); drawChart(chartRes());
+  const c = $("chart"); c.classList.remove("fresh"); void c.getBoundingClientRect(); c.classList.add("fresh");
 }
 function syncChips() { for (const b of $("chips").children) b.classList.toggle("on", !view && +b.dataset.d === settings.range); }
 
-function setGoal() { const g = num($("goal").value); settings.goal = validWeight(g) ? g : null; syncGoalFields(); commit(); }
-/** The goal from the Goal planner's field; the same goal as in Trend settings. */
-function setPlannerGoal() { const g = num($("whatIfGoal").value); settings.goal = validWeight(g) ? g : null; syncGoalFields(); commit(); }
-/** Cut, Maintain or Bulk in the Goal planner. Maintain: the plan is 0 and the goal becomes a target. */
+/**
+ * Sets the goal (null: none) and keeps the one before it, with the days it was yours. settings.goals has
+ * those, newest first: { w, from (null: set before the app kept this), to, maint }.
+ */
+function changeGoal(g) {
+  const old = settings.goal, before = { goal: old, goalSince: settings.goalSince, goals: settings.goals };
+  g = validWeight(g) ? g : null;
+  if (g === old) { syncGoalFields(); commit(); return; }
+  if (old) {
+    const now = Date.now(), today = (t) => !!t && new Date(t).toDateString() === new Date(now).toDateString();
+    // trying out a few on one day: each weight once
+    const rest = (settings.goals || []).filter((x) => !(x.w === old && today(x.from) && today(settings.goalSince)));
+    settings.goals = [{ w: old, from: settings.goalSince || null, to: now, maint: maintaining(), margin: maintaining() ? margin() : 0 }, ...rest].slice(0, 50);
+  }
+  settings.goal = g; settings.goalSince = g ? Date.now() : null;
+  syncGoalFields(); commit();
+  if (old) toast(`${g ? `Goal is now ${nf(g)} kg` : "Goal removed"}. ${nf(old)} kg is kept under Earlier goals.`, "Undo", () => { Object.assign(settings, before); syncGoalFields(); commit(); });
+}
+
+/** Whether the trend got to an earlier goal while it was yours; null when that cannot be told. */
+function goalReached(x) {
+  const pts = lastRes ? lastRes.points.filter((p) => (!x.from || p.time >= x.from - DAY) && p.time <= x.to) : [];
+  if (x.maint || !pts.length) return null;
+  const side = Math.sign(x.w - pts[0].trend);
+  return pts.some((p) => side * (p.trend - x.w) >= -0.05);
+}
+
+/** The goals you had before, under the goal. */
+function renderOldGoals() {
+  const list = settings.goals || [];
+  $("oldGoalList").innerHTML = list.map((x, i) => {
+    const reached = goalReached(x), oneDay = x.from && shortDate(x.from) === shortDate(x.to);
+    const when = oneDay ? esc(shortDate(x.to)) : `${startPicker(i, x.from, x.to, x.from ? shortDate(x.from) : "Set start date")} – ${esc(shortDate(x.to))}`;
+    const how = x.maint ? " · target to stay at" : reached === null ? "" : reached ? " · reached" : " · not reached";
+    return `<li><div><b>${nf(x.w)} kg</b><small>${when}${how}</small></div>`
+      + (x.w === settings.goal ? "<span></span>" : `<button class="link" data-again="${i}" type="button">Use again</button>`)
+      + `<button class="x" data-forget="${i}" type="button" aria-label="Forget the goal of ${nf(x.w)} kg">×</button></li>`;
+  }).join("");
+}
+
+const dateValue = (t) => localInputValue(t).slice(0, 10);
+/** A date shown as text; tapping it opens the phone's date picker. i: which earlier goal, or -1 for the one you have now. */
+function startPicker(i, from, to, text) {
+  return `<label class="pick">${esc(text)}<input type="date" data-start="${i}" value="${from ? dateValue(from) : ""}" max="${dateValue(to)}" aria-label="Start date of this goal"></label>`;
+}
+/** Set when a goal began. */
+function setGoalStart(i, value) {
+  const [y, m, d] = value.split("-").map(Number); if (!d) return;
+  const t = new Date(y, m - 1, d).getTime(), goals = settings.goals || [], own = i < 0 ? { w: settings.goal, to: Date.now() } : goals[i];
+  if (!own) return;
+  if (t >= own.to) { toast("The start has to be before the end of that goal."); renderGoalCard(); return; }
+  const before = { goals: settings.goals, goalSince: settings.goalSince };
+  const later = goals.slice(0, i + 1), earlier = goals.slice(i + 1).filter((x) => !(x.from && x.from >= t && x.to - x.from < DAY)); // ones only tried out in between
+  if (earlier[0] && earlier[0].from && earlier[0].from >= t) { toast(`Your goal of ${nf(earlier[0].w)} kg started after that. Change that one first.`); renderGoalCard(); return; }
+  // the one before it ends there, unless there was a time without a goal in between
+  const from = i < 0 ? settings.goalSince : own.from, e = earlier[0];
+  if (e && (e.to > t || !from || from - e.to < DAY)) earlier[0] = { ...e, to: t };
+  if (i < 0) settings.goalSince = t; else later[i] = { ...own, from: t };
+  settings.goals = later.concat(earlier); commit();
+  toast(`Goal of ${nf(own.w)} kg: since ${shortDate(t)}.`, "Undo", () => { Object.assign(settings, before); commit(); });
+}
+const dayStart = (value) => { const [y, m, d] = value.split("-").map(Number); return d ? new Date(y, m - 1, d).getTime() : NaN; };
+function openAddGoal() {
+  const known = [settings.goalSince, ...(settings.goals || []).map((x) => x.from)].filter(Boolean);
+  $("agW").value = ""; $("agFrom").value = ""; $("agTo").value = known.length && !(settings.goals || []).some((x) => !x.from) ? dateValue(Math.min(...known)) : ""; // up to the first one we know
+  $("agFrom").max = $("agTo").max = dateValue(Date.now());
+  $("addGoal").hidden = false; $("addGoalOpen").hidden = true; $("agW").focus();
+}
+function closeAddGoal() { $("addGoal").hidden = true; $("addGoalOpen").hidden = false; }
+/** A goal from before the app kept them. */
+function addGoal() {
+  const w = num($("agW").value), from = dayStart($("agFrom").value), to = dayStart($("agTo").value);
+  if (!validWeight(w)) { toast("Type the weight of that goal."); return; }
+  if (!from || !to) { toast("Pick when it began and ended."); return; }
+  if (to <= from) { toast("The end has to be after the start."); return; }
+  if (to > Date.now()) { toast("An earlier goal has to end today or before."); return; }
+  const before = { goals: settings.goals, goalSince: settings.goalSince }, goals = settings.goals || [];
+  // the day one ends is the day the next begins: that is no overlap
+  const day = (t) => dayStart(dateValue(t));
+  const clash = goals.find((x) => (x.from ? x.to - x.from >= DAY && day(x.from) < to && day(x.to) > from : day(x.to) <= to && day(x.to) > from));
+  if (clash || (settings.goal && settings.goalSince && day(settings.goalSince) < to)) { toast(`That overlaps with your goal of ${nf(clash ? clash.w : settings.goal)} kg.`); return; }
+  // a later goal without a known start: it began where this one ended
+  let filled = null;
+  const later = goals.filter((x) => !x.from && x.to > to).sort((a, b) => a.to - b.to)[0];
+  if (later) filled = later.w; else if (settings.goal && !settings.goalSince && !goals.some((x) => x.to > to)) { filled = settings.goal; settings.goalSince = to; }
+  settings.goals = goals.map((x) => (x === later ? { ...x, from: to } : x)).concat({ w, from, to, maint: false }).sort((a, b) => b.to - a.to).slice(0, 50);
+  closeAddGoal(); commit();
+  toast(`Goal of ${nf(w)} kg added.${filled ? ` ${nf(filled)} kg now starts when it ended.` : ""}`, "Undo", () => { Object.assign(settings, before); commit(); });
+}
+function onGoalStart(e) { const el = e.target.closest("input[data-start]"); if (el) setGoalStart(+el.dataset.start, el.value); }
+
+function onOldGoal(e) {
+  const b = e.target.closest("button"); if (!b) return;
+  const before = settings.goals;
+  if (b.dataset.again) { changeGoal(before[+b.dataset.again].w); return; }
+  const x = before[+b.dataset.forget];
+  settings.goals = before.filter((y) => y !== x); commit();
+  toast(`Goal of ${nf(x.w)} kg forgotten.`, "Undo", () => { settings.goals = before; commit(); });
+}
+
+/** The goal typed on Predictions. */
+function setPlannerGoal() { changeGoal(num($("whatIfGoal").value)); }
+/** Cut, Maintain or Bulk. Maintain: the plan is 0 and the goal becomes a target. */
 function setPlanMode(m) {
   settings.planMode = m;
   const pts = lastRes.points, last = pts[pts.length - 1];
-  if (m === "maintain") { whatIfPace = 0; if (!settings.goal && last) settings.goal = Math.round(last.trend * 10) / 10; }
+  if (m === "maintain") { whatIfPace = 0; if (!settings.goal && last) { settings.goal = Math.round(last.trend * 10) / 10; settings.goalSince = Date.now(); } }
   else if (m === "cut" && !(whatIfPace < 0)) whatIfPace = -0.5;
   else if (m === "bulk" && !(whatIfPace > 0)) whatIfPace = 0.25;
   savePlan(); syncGoalFields(); commit();
@@ -2410,9 +2862,9 @@ function setMargin() {
 }
 function useCurrentWeight() {
   const pts = lastRes.points; if (!pts.length) return;
-  settings.goal = Math.round(pts[pts.length - 1].trend * 10) / 10; syncGoalFields(); commit();
+  changeGoal(Math.round(pts[pts.length - 1].trend * 10) / 10);
 }
-function syncGoalFields() { const t = settings.goal ? nf(settings.goal) : ""; $("goal").value = t; $("whatIfGoal").value = t; }
+function syncGoalFields() { $("whatIfGoal").value = settings.goal ? nf(settings.goal) : ""; }
 
 /**
  * While typing: hide the tab bar and keep the field in view. The window shrinks when the keyboard
@@ -2445,7 +2897,6 @@ function bindEvents() {
   $("w").addEventListener("keydown", (e) => { if (e.key === "Enter") $("save").click(); });
   $("w").addEventListener("focus", () => { if (!$("w").value && !editingId) $("t").value = localInputValue(Date.now()); });
   $("list").addEventListener("click", (e) => {
-    const b = e.target.closest(".x"); if (b) { deleteWeighIn(b.dataset.id); return; }
     const row = e.target.closest("li[data-edit]"); if (row) openEdit(row.dataset.edit);
   });
   $("list").addEventListener("keydown", (e) => { const row = e.target.closest("li[data-edit]"); if (row && e.key === "Enter") openEdit(row.dataset.edit); });
@@ -2455,13 +2906,20 @@ function bindEvents() {
   $("goalTile").addEventListener("click", () => openPage("predict"));
   $("hero").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleWeightInfo(); } });
   bindCalendarSwipe();
+  bindTabSwipe();
   $("calPrev").addEventListener("click", () => moveMonth(-1));
   $("calNext").addEventListener("click", () => moveMonth(1));
   $("listAll").addEventListener("click", () => { calDay = ""; renderList(lastRes); });
   $("chips").addEventListener("click", selectRange);
+  $("chartKind").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setChartKind(b.dataset.k); });
   bindChartGestures();
-  $("goal").addEventListener("change", setGoal);
   $("whatIfGoal").addEventListener("change", setPlannerGoal);
+  $("oldGoalList").addEventListener("click", onOldGoal);
+  $("addGoalOpen").addEventListener("click", openAddGoal); $("agCancel").addEventListener("click", closeAddGoal); $("agSave").addEventListener("click", addGoal);
+  for (const id of ["oldGoalList", "since"]) {
+    $(id).addEventListener("change", onGoalStart);
+    $(id).addEventListener("click", (e) => { const el = e.target.closest("input[data-start]"); if (el && el.showPicker) try { el.showPicker(); } catch (x) { /* the tap opens it itself */ } });
+  }
   $("whatIfGoal").addEventListener("keydown", (e) => { if (e.key === "Enter") $("whatIfGoal").blur(); });
   $("auto").addEventListener("change", () => { settings.auto = $("auto").checked; commit(); });
   $("mode").addEventListener("change", () => { settings.mode = $("mode").value; commit(); });
@@ -2499,6 +2957,9 @@ function bindEvents() {
   $("wipe").addEventListener("click", wipeLocal);
   $("hcBtn").addEventListener("click", hcConnect);
   $("histBtn").addEventListener("click", hcAllowHistory);
+  $("fatYes").addEventListener("click", askFat);
+  $("fatNo").addEventListener("click", () => setFat(false));
+  $("fatOn").addEventListener("change", (e) => { if (e.target.checked) { e.target.checked = false; askFat(); } else setFat(false); });
   $("hcOpen").addEventListener("click", () => Android.hcOpenSettings && Android.hcOpenSettings());
   $("sync").addEventListener("click", hcSync);
   $("shareBtn").addEventListener("click", openShareSheet);
@@ -2506,6 +2967,7 @@ function bindEvents() {
   $("shareClose").addEventListener("click", closeShareSheet);
   $("shareGo").addEventListener("click", shareCard);
   $("shareChips").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setShareOpt("period", b.dataset.p === "screen" ? "screen" : +b.dataset.p); });
+  $("shareKind").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { shareFat = b.dataset.k === "fat"; renderShareControls(); schedulePreview(); } });
   $("shareToggles").addEventListener("change", (e) => { const el = e.target.closest("input"); if (el) setShareOpt(el.dataset.opt, el.checked); });
 }
 /** Android back button: close the toast, then a page, then the menu; otherwise leave the app. */
@@ -2519,7 +2981,7 @@ window.onBack = () => {
 
 // ---------- Health Connect (Google Health) ----------
 const OWN = "com.weightlogger.app";
-const SOURCES = { "com.google.android.apps.fitness": "Google Fit", "com.fitbit.FitbitMobile": "Fitbit", "com.google.android.apps.healthdata": "Health Connect", "com.sec.android.app.shealth": "Samsung Health", "com.withings.wiscale2": "Withings", "com.huawei.health": "Huawei Health", "com.xiaomi.wearable": "Mi Fitness", "com.mi.health": "Zepp Life", "com.renpho.health": "Renpho", "com.eufylife.smarthome": "eufy", "com.garmin.android.apps.connectmobile": "Garmin", "com.myfitnesspal.android": "MyFitnessPal" };
+const SOURCES = { "com.google.android.apps.fitness": "Google Fit", "com.fitbit.FitbitMobile": "Fitbit", "com.google.android.apps.healthdata": "Health Connect", "com.sec.android.app.shealth": "Samsung Health", "com.withings.wiscale2": "Withings", "com.scalesync.app": "Body+ Sync", "com.sbs.diet": "MacroFactor", "com.huawei.health": "Huawei Health", "com.xiaomi.wearable": "Mi Fitness", "com.mi.health": "Zepp Life", "com.renpho.health": "Renpho", "com.eufylife.smarthome": "eufy", "com.garmin.android.apps.connectmobile": "Garmin", "com.myfitnesspal.android": "MyFitnessPal" };
 SOURCES[OWN] = "this app";
 const sourceName = (pkg) => SOURCES[pkg] || (pkg ? pkg.split(".").slice(-1)[0] : "Health Connect");
 const readHcStatus = () => (window.Android && Android.hcStatus ? Android.hcStatus() : null);
@@ -2536,6 +2998,9 @@ function hcRender() {
   $("hcSet").hidden = hcState === "unsupported";
   if (hcState === "denied" && settings.askedHc) renderHcDenied();
   renderHistoryCard(on);
+  const fatOk = on && fatStatus() !== "unsupported";
+  $("fatCard").hidden = !fatOk || settings.fat !== undefined;
+  $("fatSet").hidden = !fatOk; $("fatOn").checked = !!settings.fat;
   $("hcNote").textContent = hcNoteText(on);
   $("sync").classList.toggle("busy", syncing);
   $("sync").setAttribute("aria-label", syncing ? "Syncing with Health Connect" : "Sync with Health Connect");
@@ -2543,6 +3008,116 @@ function hcRender() {
   $("menuDot").hidden = !needsAction;
   $("navHealthDot").hidden = !needsAction;
   if (currentPage === "debug") renderDebug();
+}
+
+// ---------- Body fat (optional) ----------
+// settings.fat: true or false once you chose, undefined while you were not asked yet
+const fatStatus = () => (window.Android && Android.hcFat ? Android.hcFat() : "unsupported");
+
+function setFat(on) {
+  settings.fat = on;
+  if (!on) { fats = []; store.set("bodyfat", "[]"); }
+  commit(); hcRender();
+  if (on) Android.hcFatSync();
+}
+
+/** Turn body fat on. Android shows its question at most twice; after a no, only its settings can allow it. */
+function askFat() {
+  if (fatStatus() === "granted") { setFat(true); return; }
+  if (settings.fatDenied) { settings.fat = true; persist(); Android.hcOpenSettings(); return; } // checkFat looks at it when you come back
+  Android.hcFatConnect();
+}
+window.onFatStatus = (st) => {
+  settings.fatDenied = st !== "granted";
+  setFat(st === "granted");
+  if (st !== "granted") toast("No access to your body fat in Health Connect.");
+};
+/** Access taken away in the system settings turns the switch off. */
+function checkFat() {
+  const st = fatStatus();
+  if (settings.fat && st === "denied") { settings.fatDenied = true; setFat(false); }
+  else if (settings.fat && st === "granted") settings.fatDenied = false;
+}
+window.onBodyFat = (list) => {
+  if (!settings.fat) return;
+  fats = list.filter((x) => x.f > 1 && x.f < 80).sort((a, b) => a.t - b.t);
+  store.set("bodyfat", JSON.stringify(fats)); render();
+};
+
+/** The body fat measured with the weigh-in at time t (within 10 minutes), or null. */
+function fatAt(t) {
+  let lo = 0, hi = fats.length;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (fats[mid].t < t) lo = mid + 1; else hi = mid; }
+  const near = [fats[lo - 1], fats[lo]].filter((x) => x && Math.abs(x.t - t) <= 10 * 60000).sort((a, b) => Math.abs(a.t - t) - Math.abs(b.t - t));
+  return near.length ? near[0].f : null;
+}
+
+// The body fat chart: the weight chart's drawing, with a trend of its own
+let fatRes = null;
+const fatChart = () => settings.chart === "fat" && !!fatRes;
+const WEEK_GAP = 7 * DAY;
+/** Marks the measurements that are close enough together for a trend: 10 within 30 days, never more than a week apart. */
+function markEnough(points) {
+  for (const p of points) p.enough = false;
+  for (let i = 0; i < points.length; i++) {
+    let j = i;
+    while (j + 1 < points.length && points[j + 1].time - points[j].time <= WEEK_GAP && points[j + 1].time - points[i].time <= 30 * DAY) j++;
+    if (j - i >= 9) for (let k = i; k <= j; k++) points[k].enough = true;
+  }
+}
+/** The stretches of measurements with enough data, each to be drawn as a line of its own. */
+function fatStretches(pts) {
+  const out = [];
+  let last = null;
+  for (const p of pts) {
+    if (p.enough) { if (last && last.enough && p.time - last.time <= WEEK_GAP) out[out.length - 1].push(p); else out.push([p]); }
+    last = p;
+  }
+  return out.filter((x) => x.length > 1);
+}
+/** Is the trend missing somewhere in this window? Then a change over it means nothing. */
+function fatThin({ pts, t0, t1 }) {
+  const inside = pts.filter((p) => p.time >= t0 && p.time <= t1);
+  return !inside.length || inside.some((p) => !p.enough) || fatStretches(inside).length !== 1;
+}
+/** What the chart on the home page shows now. */
+const chartRes = () => (fatChart() ? fatRes : lastRes);
+
+/** Body fat swings differently from weight, so its noise is estimated apart, from 30 measurements. */
+function fatParams(data) {
+  if (settings.method !== "kalman" || !settings.auto || data.length < 30) return params0();
+  const e = settings.fatEst;
+  if (!e || e.n !== data.length || e.v !== EST_VERSION) { settings.fatEst = { n: data.length, v: EST_VERSION, p: estimateTrendParams(data) }; persist(); }
+  const k = SMOOTH_FACTOR ** smoothing(), base = settings.fatEst.p;
+  return { ...base, levelSd: base.levelSd * k, slopeSd: base.slopeSd * k, outlierThreshold: manualParams().outlierThreshold };
+}
+function params0() {
+  const base = manualParams(), k = settings.method === "kalman" ? SMOOTH_FACTOR ** smoothing() : 1;
+  return { ...base, levelSd: base.levelSd * k, slopeSd: base.slopeSd * k };
+}
+function computeFat() {
+  const kept = [];
+  if (settings.fat) for (const x of fats) if (!isDuplicate(kept, { t: x.t, w: x.f })) kept.push({ t: x.t, w: x.f });
+  const data = toData(kept);
+  fatRes = data.length >= 2 ? trendWith(settings.method, data, fatParams(data)) : null;
+  if (fatRes) markEnough(fatRes.points);
+  $("chartKind").hidden = !fatRes;
+  for (const b of $("chartKind").children) { const on = (b.dataset.k === "fat") === fatChart(); b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); }
+  $("chart").setAttribute("aria-label", fatChart() ? "Chart of your body fat and its trend" : "Chart of your weight and trend");
+}
+function setChartKind(k) { settings.chart = k; view = null; syncChips(); commit(); }
+
+/** The average of the week up to your last measurement: one measurement swings too much to go by. */
+function renderFat(last) {
+  $("fatTile").hidden = !settings.fat;
+  if (!settings.fat || !last) return;
+  if (!fats.length) { $("fatV").textContent = "–"; $("fatS").textContent = "No body fat in Health Connect yet."; return; }
+  const end = fats[fats.length - 1].t;
+  const mean = (to) => { const l = fats.filter((x) => x.t > to - 7 * DAY && x.t <= to); return l.length ? l.reduce((a, x) => a + x.f, 0) / l.length : null; };
+  const now = mean(end), before = mean(end - 30 * DAY);
+  $("fatV").innerHTML = `${nf(now)}<small class="u">%</small>`;
+  const change = before === null ? "" : Math.abs(now - before) < 0.05 ? " · same as 30 days earlier" : ` · ${nf(before)}% 30 days earlier`;
+  $("fatS").textContent = `Average of 7 days up to ${new Date(end).toLocaleDateString(undefined, { day: "numeric", month: "short" })}${change}`;
 }
 
 /** Shown when connected but Health Connect still hides data older than 30 days. */
@@ -2576,6 +3151,7 @@ function hcNoteText(on) {
 function hcSync() {
   if (!hcConnected() || syncing) return;
   syncing = true; hcRender(); Android.hcSync();
+  if (settings.fat && Android.hcFatSync) Android.hcFatSync();
 }
 
 function hcConnect() {
@@ -2634,13 +3210,15 @@ window.onHealthInserted = (localId, ok) => {
 window.onHealthDeleted = (id, ok) => { if (!ok) { toast("Deleting from Health Connect failed."); } hcSync(); };
 /** A CSV shared from another app (or opened with this one): import it on the home page. */
 window.onSharedCsv = (text) => {
-  if (currentPage) { $(`page-${currentPage}`).hidden = true; currentPage = null; markTab("home"); }
+  if (currentPage) { $(`page-${currentPage}`).hidden = true; currentPage = null; showHome(true); markTab("home"); }
   importCsvText(text);
 };
 window.onAppResume = () => {
   applyThemeColors();
+  applyAnimScale(); // the speed may have been changed in Settings meanwhile
   const st = readHcStatus() || hcState, hist = readHistoryStatus();
   if (st !== hcState || hist !== histState) { hcState = st; histState = hist; hcRender(); }
+  checkFat();
   hcSync();
 };
 
@@ -2654,9 +3232,33 @@ function readThemeColors() {
 
 /** Which shade goes where: dark shades behind white text, light shades on a black background. */
 function themeVars(c, dark) {
+  const p = pickedColor(c, settings.accent, dark);
+  if (p) return { "--teal": p.accent, "--tealtx": p.accent, "--onteal": p.on, "--header": p.row[800], "--toastlink": p.row[200] };
   return dark
     ? { "--teal": c.a700, "--tealtx": c.a200, "--header": c.a800, "--toastlink": c.a200 }
     : { "--teal": c.a600, "--tealtx": c.a600, "--header": c.a600, "--toastlink": c.a200 };
+}
+
+/** The shades you can pick, per row of the phone's palette: only ones that read well on the page. */
+const PICK_ROWS = ["Main", "Second", "Third"], PICK_DARK = [200, 300, 400, 500], PICK_LIGHT = [500, 600, 700, 800];
+const DEFAULT_PICK = 2; // the color of the phone's own buttons
+
+/** Color n (1 to 12) from the phone's palette: the accent, what is drawn on it, and its whole row. */
+function pickedColor(c, n, dark) {
+  if (!(n >= 1 && n <= 12)) n = DEFAULT_PICK;
+  const row = c.pal && c.pal[Math.ceil(n / 4)];
+  if (!row) return null;
+  const shade = (dark ? PICK_DARK : PICK_LIGHT)[(n - 1) % 4];
+  return { accent: row[shade], on: !dark || shade >= 500 ? "#fff" : row[shade === 200 ? 800 : 900], shade, row };
+}
+
+/** The colors to pick from, in three rows. */
+function swatches(c, picked, dark) {
+  if (!c || !c.pal) return "";
+  return PICK_ROWS.map((name, r) => `<div class="swn">${name}</div><div class="sws">` + [1, 2, 3, 4].map((i) => {
+    const n = r * 4 + i, p = pickedColor(c, n, dark), on = (picked || DEFAULT_PICK) === n;
+    return `<button type="button" data-accent-pick="${n}" aria-label="${name} color, shade ${i}" aria-pressed="${on}" style="background:${p.accent};color:${p.on}">${on ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg>' : ""}</button>`;
+  }).join("") + "</div>").join("");
 }
 
 function applyThemeColors() {
@@ -2664,6 +3266,7 @@ function applyThemeColors() {
   root.dataset.theme = colorful ? "color" : "android";
   syncThemeChips();
   const c = readThemeColors(); if (!c) return;
+  drawSwatches(c);
   const vars = themeVars(c, darkQuery.matches);
   for (const k in vars) root.style.setProperty(k, vars[k]);
 }
@@ -2674,6 +3277,16 @@ function syncThemeChips() {
   for (const b of document.querySelectorAll("[data-theme-pick]")) b.classList.toggle("on", b.dataset.themePick === t);
 }
 
+/** Settings › Colors: the main color, from the phone's palette. */
+function drawSwatches(c) {
+  const rows = swatches(c, settings.accent, darkQuery.matches), box = $("accentPick");
+  box.hidden = !rows; // below Android 12
+  box.innerHTML = rows && `<h2 style="margin:0">Main color</h2><p class="note" style="margin:2px 0 0">From your phone's palette. It changes along when you change that.</p>${rows}`;
+  for (const b of box.querySelectorAll("[data-accent-pick]")) {
+    b.addEventListener("click", () => { settings.accent = +b.dataset.accentPick; persist(); applyThemeColors(); if (lastRes) render(); });
+  }
+}
+
 function bindThemeChips() {
   for (const b of document.querySelectorAll("[data-theme-pick]")) {
     b.addEventListener("click", () => { settings.theme = b.dataset.themePick; persist(); applyThemeColors(); if (lastRes) render(); });
@@ -2682,7 +3295,6 @@ function bindThemeChips() {
 
 // ---------- Start ----------
 function fillSettings() {
-  $("goal").value = settings.goal ? nf(settings.goal) : "";
   $("auto").checked = settings.auto;
   syncChips();
   const lastW = items.length ? [...items].sort((a, b) => a.t - b.t).pop().w : null;
@@ -2730,6 +3342,7 @@ function start() {
   enhanceRanges();
   buildShareSheet();
   applyThemeColors();
+  applyAnimScale();
   bindThemeChips();
   darkQuery.addEventListener("change", applyThemeColors);
   $("t").value = localInputValue(Date.now());
@@ -2740,7 +3353,7 @@ function start() {
   loadPlan();
   const fs = frameSize(); $("dbgFrame").value = fs ? (["360x780","384x824","393x852","412x915","480x1000","768x1024"].includes(`${fs.w}x${fs.h}`) ? `${fs.w}x${fs.h}` : "") : "";
   $("dbgFrame").addEventListener("change", onFramePick);
-  new ResizeObserver(() => lastRes && drawChart(lastRes)).observe($("chart"));
+  new ResizeObserver(() => lastRes && drawChart(chartRes())).observe($("chart"));
   render();
 }
 start();

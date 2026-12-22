@@ -9,6 +9,7 @@ import android.health.connect.ReadRecordsRequestUsingFilters;
 import android.health.connect.ReadRecordsResponse;
 import android.health.connect.RecordIdFilter;
 import android.health.connect.TimeInstantRangeFilter;
+import android.health.connect.datatypes.BodyFatRecord;
 import android.health.connect.datatypes.Metadata;
 import android.health.connect.datatypes.Record;
 import android.health.connect.datatypes.WeightRecord;
@@ -28,6 +29,7 @@ import java.util.concurrent.Executor;
 final class HealthSync {
     static final String READ = "android.permission.health.READ_WEIGHT";
     static final String WRITE = "android.permission.health.WRITE_WEIGHT";
+    static final String READ_FAT = "android.permission.health.READ_BODY_FAT";
     /** Data older than 30 days before the first grant (Android 15, or Android 14 with a recent Health Connect). */
     static final String HISTORY = "android.permission.health.READ_HEALTH_DATA_HISTORY";
 
@@ -68,13 +70,45 @@ final class HealthSync {
         return historySupported() ? new String[]{READ, WRITE, HISTORY} : new String[]{READ, WRITE};
     }
 
+    boolean canReadFat() { return act.checkSelfPermission(READ_FAT) == PackageManager.PERMISSION_GRANTED; }
+
+    /** All body fat measurements, to window.onBodyFat as [{t, f}, ...]: f in percent. */
+    void readFat() {
+        if (!available() || !canReadFat()) return;
+        readFatPage(new JSONArray(), -1);
+    }
+
+    private void readFatPage(final JSONArray acc, long token) {
+        hcm.readRecords(readRequest(BodyFatRecord.class, token), exec,
+                new OutcomeReceiver<ReadRecordsResponse<BodyFatRecord>, HealthConnectException>() {
+                    @Override
+                    public void onResult(ReadRecordsResponse<BodyFatRecord> res) {
+                        try {
+                            for (BodyFatRecord r : res.getRecords()) acc.put(new JSONObject()
+                                    .put("t", r.getTime().toEpochMilli()).put("f", r.getPercentage().getValue()));
+                        } catch (Exception e) {
+                            error("Reading body fat failed: " + e.getMessage());
+                            return;
+                        }
+                        long next = res.getNextPageToken();
+                        if (next != -1 && acc.length() < 100000) readFatPage(acc, next);
+                        else js.call("window.onBodyFat && window.onBodyFat(" + acc.toString() + ")");
+                    }
+
+                    @Override
+                    public void onError(HealthConnectException e) {
+                        error("Reading body fat from Health Connect failed: " + e.getMessage());
+                    }
+                });
+    }
+
     void readAll() {
         if (!available() || !canRead()) return;
         readPage(new JSONArray(), -1);
     }
 
     private void readPage(final JSONArray acc, long token) {
-        hcm.readRecords(readRequest(token), exec,
+        hcm.readRecords(readRequest(WeightRecord.class, token), exec,
                 new OutcomeReceiver<ReadRecordsResponse<WeightRecord>, HealthConnectException>() {
                     @Override
                     public void onResult(ReadRecordsResponse<WeightRecord> res) {
@@ -94,14 +128,14 @@ final class HealthSync {
                 });
     }
 
-    /** All weight records up to tomorrow, 5000 per page; token -1 means the first page. */
-    private static ReadRecordsRequestUsingFilters<WeightRecord> readRequest(long token) {
+    /** All records of a type up to tomorrow, 5000 per page; token -1 means the first page. */
+    private static <T extends Record> ReadRecordsRequestUsingFilters<T> readRequest(Class<T> type, long token) {
         TimeInstantRangeFilter range = new TimeInstantRangeFilter.Builder()
                 .setStartTime(Instant.ofEpochMilli(0))
                 .setEndTime(Instant.now().plusSeconds(86400))
                 .build();
-        ReadRecordsRequestUsingFilters.Builder<WeightRecord> b =
-                new ReadRecordsRequestUsingFilters.Builder<WeightRecord>(WeightRecord.class)
+        ReadRecordsRequestUsingFilters.Builder<T> b =
+                new ReadRecordsRequestUsingFilters.Builder<T>(type)
                         .setTimeRangeFilter(range)
                         .setPageSize(5000);
         if (token != -1) b.setPageToken(token);

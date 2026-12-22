@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <!-- Android 12+: the icon takes the accent color of the phone's theme (from the wallpaper). -->
-  <color name="icon_background">@android:color/system_accent1_600</color>
+  <!-- Android 12+: the icon takes a bright accent color of the phone's theme (from the wallpaper). -->
+  <color name="icon_background">@android:color/system_accent1_300</color>
 </resources>

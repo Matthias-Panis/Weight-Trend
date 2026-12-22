@@ -14,6 +14,7 @@ public class PermissionsRationaleActivity extends Activity {
         t.setPadding(pad, pad, pad, pad);
         t.setTextSize(17);
         t.setText("Weight trend reads your weight from Health Connect to calculate your trend weight and pace. "
+                + "If you turn body fat on, it reads that too. "
                 + "Weigh-ins you enter in the app are also saved to Health Connect. "
                 + "Your data stays on your device and is never sent anywhere.");
         setContentView(t);

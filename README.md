@@ -61,12 +61,14 @@ days it follows every swing.
 ## The Android app
 
 - Enter weigh-ins, see your trend weight ± band, pace per week, a 4-week forecast or the date you
-  reach your goal, and a chart (30 days to all time). Undo for every change, CSV import and export.
+  reach your goal, and a chart (30 days to all time). Undo for every change, CSV import and export. Earlier goals are kept with their dates (you can add older ones), and the goal line in the chart follows them.
 - **Health Connect** (Android 14 and later): tap *Connect*, allow access, and all your weight records
   come in. The app syncs again whenever you open it, and weigh-ins you enter are saved to Health
   Connect too. On Android 13 and older the app works with local data only.
+- **Body fat** (optional, off until you say yes): the app asks once, and *Settings → Health Connect* has the
+  switch. Shows a 7-day average on the home page, the measurement with each weigh-in, and a body fat chart (a trend where there are 10 in 30 days, dots elsewhere).
 - Follows the system light or dark theme. Settings › Colors: *Colorful* (a color per tile, with the
-  phone's own Material You color as the main one) or *Android* (Material You only).
+  phone's own Material You color as the main one) or *Android* (Material You only). The main color can be any of 12 shades of the phone's palette.
 - **Better Health**: the trend weight, pace and averaging method are shared with the Better Health
   app for its Home tile, through a content provider that only answers Better Health signed with its
   own key. Tapping the tile there opens this app.

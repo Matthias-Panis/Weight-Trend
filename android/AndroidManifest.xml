@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.weightlogger.app" android:versionCode="17" android:versionName="1.2">
+    package="com.weightlogger.app" android:versionCode="18" android:versionName="1.3-rc1">
   <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="34"/>
   <uses-permission android:name="android.permission.health.READ_WEIGHT"/>
   <uses-permission android:name="android.permission.health.WRITE_WEIGHT"/>
+  <!-- Asked for only when you turn body fat on. -->
+  <uses-permission android:name="android.permission.health.READ_BODY_FAT"/>
   <!-- Without this, Health Connect only returns data from 30 days before access was first granted. -->
   <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_HISTORY"/>
   <queries><package android:name="com.betterhealth.app"/></queries>

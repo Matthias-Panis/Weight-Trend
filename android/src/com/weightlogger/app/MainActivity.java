@@ -24,7 +24,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
 public class MainActivity extends Activity {
-    private static final int REQ_HEALTH = 42;
+    private static final int REQ_HEALTH = 42, REQ_FAT = 43;
     private WebView web;
     private HealthSync health; // null below Android 14
     private boolean pageReady = false;
@@ -148,10 +148,14 @@ public class MainActivity extends Activity {
         return health.canReadHistory() ? "granted" : "denied";
     }
 
+    /** "granted", "denied" or "unsupported" for reading body fat. */
+    String fatStatus() { return !healthAvailable() ? "unsupported" : health.canReadFat() ? "granted" : "denied"; }
+
     private boolean healthAvailable() { return health != null && health.available(); }
 
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        if (code == REQ_FAT) runJs("window.onFatStatus && window.onFatStatus('" + fatStatus() + "')");
         if (code != REQ_HEALTH) return;
         runJs("window.onHealthStatus && window.onHealthStatus('" + healthStatus() + "')");
     }
@@ -263,6 +267,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String themeColors() { return ThemeColors.json(MainActivity.this); }
 
+        /** The phone's animation speed (Developer options, or 0 with "Remove animations"): 1 is normal. */
+        @JavascriptInterface
+        public float animationScale() {
+            return android.provider.Settings.Global.getFloat(getContentResolver(), android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f);
+        }
+
         @JavascriptInterface
         public String hcStatus() { return healthStatus(); }
 
@@ -275,6 +285,27 @@ public class MainActivity extends Activity {
             runOnUiThread(new Runnable() {
                 @Override
                 public void run() { requestHealthAccess(); }
+            });
+        }
+
+        @JavascriptInterface
+        public String hcFat() { return fatStatus(); }
+
+        @JavascriptInterface
+        public void hcFatConnect() {
+            if (!healthAvailable()) return;
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() { requestPermissions(new String[]{HealthSync.READ_FAT}, REQ_FAT); }
+            });
+        }
+
+        @JavascriptInterface
+        public void hcFatSync() {
+            if (health == null) return;
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() { health.readFat(); }
             });
         }
 
