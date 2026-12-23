@@ -531,6 +531,7 @@ body,.page{touch-action:pan-y} /* sideways is ours: it goes to the next tab (bin
       <p class="note">Noise range: where your weigh-ins fall. Certainty: where your real weight is.</p>
     </div>
     <label class="chk"><input id="showDots" type="checkbox"><span>Show weigh-ins in the chart<small class="note" style="display:block;margin:2px 0 0">Off: only the trend, calmer to read. The weigh-ins are always in the Weigh-ins tab.</small></span></label>
+    <label class="chk"><input id="showGoal" type="checkbox"><span>Show goal in the chart<small class="note" style="display:block;margin:2px 0 0">Off: no goal line in the home chart. Your goal stays in the Goal tile and the Goal planner.</small></span></label>
     <div id="modeRow"><label for="mode">Trend line</label>
       <select id="mode"><option value="smooth">Smoothed in hindsight</option><option value="filter">Live (as on the day)</option></select>
     </div>
@@ -986,13 +987,13 @@ function drawChart(res) {
   const all = res.points;
   if (!all.length || !W) { svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle">Your chart appears after your first weigh-in</text>`; return; }
   const win = chartWindow(all);
-  const fat = fatChart(), thin = fat && fatThin(win), some = thin && fatStretches(win.pts).length > 0, { html, g, weekly } = chartMarkup(all, win, W, H, { wide: true, dots: !!settings.showDots, ...(fat ? { goal: false, compare: false, thin } : {}) });
+  const fat = fatChart(), thin = fat && fatThin(win), some = thin && fatStretches(win.pts).length > 0, { html, g, weekly } = chartMarkup(all, win, W, H, { wide: true, dots: !!settings.showDots, goal: !!settings.showGoal, ...(fat ? { goal: false, compare: false, thin } : {}) });
   svg.innerHTML = html;
   const { pts, t0, t1 } = win;
   renderRangeStats(pts, t0, t1, thin, some);
   $("params").textContent = "The trend is drawn where you have 10 measurements in 30 days, with no more than a week between them.";
   $("params").hidden = !thin;
-  renderLegend({ ...legendFacts(pts, t0, t1, g, typicalSd(all), weekly), dots: !!settings.showDots, ...(fat ? { fat, thin, some, goal: false, oldGoals: 0, noStart: "", compare: "" } : {}) });
+  renderLegend({ ...legendFacts(pts, t0, t1, g, typicalSd(all), weekly), dots: !!settings.showDots, ...(settings.showGoal ? {} : { goal: false, oldGoals: 0, noStart: "" }), ...(fat ? { fat, thin, some, goal: false, oldGoals: 0, noStart: "", compare: "" } : {}) });
 }
 
 /** What is on screen, so the legend only explains what you can see. */
@@ -1668,6 +1669,7 @@ function renderTrendSettings(p) {
   $("mode").value = settings.mode;
   $("bandSel").value = settings.band;
   $("showDots").checked = !!settings.showDots;
+  $("showGoal").checked = !!settings.showGoal;
   renderMethodControls();
 }
 
@@ -2925,6 +2927,7 @@ function bindEvents() {
   $("mode").addEventListener("change", () => { settings.mode = $("mode").value; commit(); });
   $("bandSel").addEventListener("change", () => { settings.band = $("bandSel").value; commit(); });
   $("showDots").addEventListener("change", () => { settings.showDots = $("showDots").checked; commit(); });
+  $("showGoal").addEventListener("change", () => { settings.showGoal = $("showGoal").checked; commit(); });
   $("method").addEventListener("change", setMethod);
   $("sl-days").addEventListener("input", setDays);
   $("sl-smooth").addEventListener("input", onSmooth);
