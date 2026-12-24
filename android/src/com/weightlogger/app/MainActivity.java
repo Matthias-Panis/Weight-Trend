@@ -24,11 +24,11 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
 public class MainActivity extends Activity {
-    private static final int REQ_HEALTH = 42, REQ_FAT = 43;
+    private static final int REQ_HEALTH = 42, REQ_FAT = 43, REQ_CSV = 44;
     private WebView web;
     private HealthSync health; // null below Android 14
     private boolean pageReady = false;
-    private String pendingCsv; // a shared CSV waiting for the page to load
+    private String pendingScript; // hands over a shared CSV once the page has loaded
 
     @Override
     protected void onCreate(Bundle state) {
@@ -52,11 +52,13 @@ public class MainActivity extends Activity {
     /** A CSV shared to the app or opened with it: read it off the UI thread, then hand it to the page. */
     private void handleSharedCsv(final Intent intent) {
         if (!ShareTarget.isCsvIntent(intent)) return;
+        // reopened from the recent apps: that file was already imported
+        if ((intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return;
         new Thread(new Runnable() {
             @Override
             public void run() {
                 String text = ShareTarget.readText(MainActivity.this, intent);
-                if (text != null) deliverCsv(text);
+                deliverCsv(text);
             }
         }).start();
     }
@@ -65,10 +67,29 @@ public class MainActivity extends Activity {
         runOnUiThread(new Runnable() {
             @Override
             public void run() {
-                if (pageReady) runJs("window.onSharedCsv && window.onSharedCsv(" + JSONObject.quote(text) + ")");
-                else pendingCsv = text;
+                String script = text == null ? "window.onCsvUnreadable && window.onCsvUnreadable()"
+                        : "window.onSharedCsv && window.onSharedCsv(" + JSONObject.quote(text) + ")";
+                if (pageReady) runJs(script);
+                else pendingScript = script;
             }
         });
+    }
+
+    /** Android's file picker. All files: phones label CSV files in many different ways. */
+    private void pickCsvFile() {
+        try {
+            startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), REQ_CSV);
+        } catch (ActivityNotFoundException e) {
+            deliverCsv(null);
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int code, int result, Intent data) {
+        super.onActivityResult(code, result, data);
+        if (code != REQ_CSV || result != RESULT_OK || data == null || data.getData() == null) return;
+        handleSharedCsv(new Intent(Intent.ACTION_VIEW, data.getData()));
     }
 
     private HealthSync createHealthSync() {
@@ -87,7 +108,7 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 pageReady = true;
-                if (pendingCsv != null) { deliverCsv(pendingCsv); pendingCsv = null; }
+                if (pendingScript != null) { runJs(pendingScript); pendingScript = null; }
             }
         });
         w.addJavascriptInterface(new Bridge(), "Android");
@@ -259,6 +280,14 @@ public class MainActivity extends Activity {
                 public void run() { shareImageFile(f); }
             });
             return true;
+        }
+
+        @JavascriptInterface
+        public void pickCsv() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() { pickCsvFile(); }
+            });
         }
 
         @JavascriptInterface

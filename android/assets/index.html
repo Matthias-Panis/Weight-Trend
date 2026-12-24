@@ -584,8 +584,10 @@ body,.page{touch-action:pan-y} /* sideways is ours: it goes to the next tab (bin
   <div class="bar"><button class="back" type="button" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6"/></svg></button><h1>Import and export</h1></div>
   <section class="set">
     <div>
-      <label for="csv">Import: paste one weigh-in per line (date, weight)</label>
-      <textarea id="csv" rows="6" placeholder="2026-12-01, 84.6&#10;2026-12-02; 84.3"></textarea>
+      <button class="pri" id="pick" type="button" style="margin:0 0 16px">Choose a CSV file</button>
+      <input type="file" id="csvFile" hidden>
+      <label for="csv">Or paste one weigh-in per line (date, weight)</label>
+      <textarea id="csv" rows="4" placeholder="2026-12-01, 84.6&#10;2026-12-02; 84.3"></textarea>
       <div class="row" style="margin-top:8px"><button class="sec" id="imp" type="button">Import</button><button class="sec" id="exp" type="button">Export as CSV</button></div>
     </div>
     <div class="row"><button class="sec dng" id="wipe" type="button">Delete all weigh-ins</button></div>
@@ -2724,12 +2726,25 @@ function hideHealthItem(m) {
   toast(`Hidden. The weigh-in stays in ${sourceName(m.origin)}.`, "Undo", () => { settings.hidden = settings.hidden.filter((h) => h !== m.hcId); items.push(m); commit(); });
 }
 
-function importCsv() { if (importCsvText($("csv").value)) $("csv").value = ""; }
+function importCsv() {
+  if (!$("csv").value.trim()) { toast("Paste your weigh-ins in the box first, or choose a CSV file."); return; }
+  if (importCsvText($("csv").value)) $("csv").value = "";
+}
+/** In the app Android's own file picker, which answers with onSharedCsv; in a browser the page's. */
+function pickCsv() { if (window.Android && Android.pickCsv) Android.pickCsv(); else $("csvFile").click(); }
+async function onCsvFile() {
+  const f = $("csvFile").files[0]; $("csvFile").value = "";
+  if (f) window.onSharedCsv(await f.text());
+}
 
 /** Adds the weigh-ins in a CSV text that are not there yet, with Undo. False when it has none. */
 function importCsvText(text) {
   const add = parseCsv(text || "");
-  if (!add.length) { toast("No weigh-ins found. Expected: date, weight per line."); return false; }
+  if (!add.length) {
+    const lines = (text || "").split(/\r?\n/).filter((l) => l.trim());
+    toast(lines.length ? `No weigh-ins found in ${lines.length} ${lines.length === 1 ? "line" : "lines"}, starting with “${lines[0].trim().slice(0, 40)}”. Expected per line: date, weight.` : "This file is empty.");
+    return false;
+  }
   const seen = new Set(items.map((m) => m.t));
   // a line without a time only fills a day that has no weigh-in yet
   const days = new Set([...items.map((m) => dayKey(m.t)), ...(hcDays || [])]);
@@ -2972,6 +2987,8 @@ function bindEvents() {
   $("dbgEst").addEventListener("click", estimateAgain);
   $("dbgSync").addEventListener("click", hcSync);
   $("imp").addEventListener("click", importCsv);
+  $("pick").addEventListener("click", pickCsv);
+  $("csvFile").addEventListener("change", onCsvFile);
   $("exp").addEventListener("click", exportCsv);
   $("wipe").addEventListener("click", wipeLocal);
   $("toHcBtn").addEventListener("click", onToHealth);
@@ -3311,6 +3328,7 @@ window.onSharedCsv = (text) => {
   if (currentPage) { $(`page-${currentPage}`).hidden = true; currentPage = null; showHome(true); markTab("home"); }
   if (importCsvText(text) && hcState !== "unsupported") openPage("data"); // to save them to Health Connect
 };
+window.onCsvUnreadable = () => toast("That file could not be read. Try “Choose a CSV file” under Settings, Import and export.");
 window.onAppResume = () => {
   applyThemeColors();
   applyAnimScale(); // the speed may have been changed in Settings meanwhile
