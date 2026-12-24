@@ -66,7 +66,7 @@ days it follows every swing.
   come in. The app syncs again whenever you open it, and weigh-ins you enter are saved to Health
   Connect too. On Android 13 and older the app works with local data only.
 - **Body fat** (optional, off until you say yes): the app asks once, and *Settings → Health Connect* has the
-  switch. Shows a 7-day average on the home page, the measurement with each weigh-in, and a body fat chart (a trend where there are 10 in 30 days, dots elsewhere).
+  switch. Shows a 7-day average on the home page, the measurement with each weigh-in, and a body fat chart.
 - Follows the system light or dark theme. Settings › Colors: *Colorful* (a color per tile, with the
   phone's own Material You color as the main one) or *Android* (Material You only). The main color can be any of 12 shades of the phone's palette.
 - **Better Health**: the trend weight, pace and averaging method are shared with the Better Health

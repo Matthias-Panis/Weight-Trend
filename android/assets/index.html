@@ -418,7 +418,6 @@ body,.page{touch-action:pan-y} /* sideways is ours: it goes to the next tab (bin
   <svg id="chart" role="img" aria-label="Chart of your weight and trend"></svg>
   <div class="legend" id="legend" role="group" aria-label="What the chart shows; tap for an explanation"></div>
   <p class="legendTip" id="legendTip" aria-live="polite" hidden></p>
-  <p class="note" id="params"></p>
 </section>
   <div class="tiles" id="tiles" hidden>
     <h2 class="sh">Where you're heading</h2>
@@ -999,13 +998,11 @@ function drawChart(res) {
   const all = res.points;
   if (!all.length || !W) { svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle">Your chart appears after your first weigh-in</text>`; return; }
   const win = chartWindow(all);
-  const fat = fatChart(), thin = fat && fatThin(win), some = thin && fatStretches(win.pts).length > 0, { html, g, weekly } = chartMarkup(all, win, W, H, { wide: true, dots: !!settings.showDots, goal: !!settings.showGoal, ...(fat ? { goal: false, compare: false, thin } : {}) });
+  const fat = fatChart(), { html, g, weekly } = chartMarkup(all, win, W, H, { wide: true, dots: !!settings.showDots, goal: !!settings.showGoal, ...(fat ? { goal: false, compare: false, solid: true } : {}) });
   svg.innerHTML = html;
   const { pts, t0, t1 } = win;
-  renderRangeStats(pts, t0, t1, thin, some);
-  $("params").textContent = "The trend is drawn where you have 10 measurements in 30 days, with no more than a week between them.";
-  $("params").hidden = !thin;
-  renderLegend({ ...legendFacts(pts, t0, t1, g, typicalSd(all), weekly), dots: !!settings.showDots, ...(settings.showGoal ? {} : { goal: false, oldGoals: 0, noStart: "" }), ...(fat ? { fat, thin, some, goal: false, oldGoals: 0, noStart: "", compare: "" } : {}) });
+  renderRangeStats(pts, t0, t1);
+  renderLegend({ ...legendFacts(pts, t0, t1, g, typicalSd(all), weekly), dots: !!settings.showDots, ...(settings.showGoal ? {} : { goal: false, oldGoals: 0, noStart: "" }), ...(fat ? { fat, unsure: false, gaps: false, goal: false, oldGoals: 0, noStart: "", compare: "" } : {}) });
 }
 
 /** What is on screen, so the legend only explains what you can see. */
@@ -1047,9 +1044,9 @@ function noiseBand(pts, g, spread, stretch) {
 }
 
 /** Average trend weight and change over the part of the chart on screen. */
-function renderRangeStats(pts, t0, t1, thin, some) {
+function renderRangeStats(pts, t0, t1) {
   const inside = pts.filter((p) => p.time >= t0 && p.time <= t1);
-  $("hRange").hidden = inside.length < (thin ? 1 : 2);
+  $("hRange").hidden = inside.length < 2;
   if ($("hRange").hidden) return;
   const first = inside[0], last = inside[inside.length - 1];
   const avg = inside.reduce((a, p) => a + p.trend, 0) / inside.length;
@@ -1057,10 +1054,6 @@ function renderRangeStats(pts, t0, t1, thin, some) {
   $("stAvg").textContent = `avg ${nf(avg)}${fatChart() ? "%" : " kg"}`;
   $("stDiff").innerHTML = `${diff >= 0.05 ? "+" : diff <= -0.05 ? "−" : ""}${nf(Math.abs(diff))}<span>${fatChart() ? "points" : "kg"}</span>`;
   const day = (ms) => new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
-  if (thin) { // no trend, so no change either: only about where you are
-    $("stDiff").innerHTML = `≈ ${nf(inside.reduce((a, p) => a + p.weight, 0) / inside.length)}<span>%</span>`;
-    $("stAvg").textContent = some ? "average, too few for a change" : "not enough measurements yet";
-  }
   // the chosen period by name; when zoomed or panned, its dates
   const short = (ms) => new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short" });
   const names = { 14: "Last 2 weeks", 30: "Last month", 90: "Last 3 months", 365: "Last year" };
@@ -1071,7 +1064,6 @@ function renderRangeStats(pts, t0, t1, thin, some) {
 }
 
 const SWATCH = {
-  fatDot: `<circle cx="8" cy="9" r="3" fill="var(--tealtx)"/><circle cx="20" cy="5" r="3" fill="var(--tealtx)"/>`,
   dot: `<circle cx="9" cy="8" r="2.8" fill="var(--ink)" opacity=".4"/><circle cx="19" cy="5" r="2.8" fill="var(--ink)" opacity=".4"/>`,
   outlier: `<circle cx="14" cy="8" r="3.5" fill="none" stroke="var(--claret)" stroke-width="1.5"/>`,
   line: `<path d="M2 11 Q14 3 26 7" fill="none" stroke="var(--tealtx)" stroke-width="3" stroke-linecap="round"/>`,
@@ -1101,13 +1093,12 @@ function renderLegend(f) {
   const band = settings.band === "certainty"
     ? legendItem("certainty", "Certainty", `your real ${f.fat ? "level" : "weight"} is in this band, 95% sure. It is narrow where you weigh often. ${bandNote}`)
     : legendItem("noise", "Noise range", `how far ${f.fat ? "measurements" : "weigh-ins"} usually stray from the trend${f.fat ? ", mostly through how much water is in your body" : " through water, salt and food"}.${f.weekly ? "" : " It stretches to each day that strays further."} ${bandNote}`);
-  const only = f.some ? legendItem("line", "Trend", "your body fat without the daily noise.") + band : "";
-  $("legend").innerHTML = f.thin ? only + legendItem("fatDot", "Measurements", `what the scale said${f.some ? ", where there are too few for a trend" : ""}.`) : [
+  $("legend").innerHTML = [
     legendItem("line", "Trend", `your ${f.fat ? "body fat" : "weight"} without the daily noise.`),
     !f.dots ? "" : f.weekly ? legendItem("dot", "Week avg", "the average of your weigh-ins per week. Zoom in to see each one.")
       : legendItem("dot", f.fat ? "Measurements" : "Weigh-ins", "what the scale said."),
     band,
-    f.unsure || f.gaps ? legendItem("gap", "Less data", `the line is fainter where you ${f.fat ? "measured" : "weighed in"} less often${f.gaps ? ", and dotted where there was nothing for over 4 days" : ""}. The fainter, the less you can rely on it.`) : "",
+    f.unsure || f.gaps ? legendItem("gap", "Less data", `the line is fainter where you weighed in less often${f.gaps ? ", and dotted where there was nothing for over 4 days" : ""}. The fainter, the less you can rely on it.`) : "",
     f.outliers && f.dots ? legendItem("outlier", "Outlier", "a weigh-in so far off that it is left out of the trend.") : "",
     f.compare ? legendItem("compare", "Compare", `the trend by ${f.compare}, to compare with yours.`) : "",
     f.goal ? (maintaining() ? legendItem("target", "Target", `the weight you maintain, with your margin around it.${goalNote}`, `${nf(settings.goal)} ± ${nf(margin())} kg`)
@@ -1136,6 +1127,7 @@ function onLegendTap(e) {
 /**
  * The chart's SVG content for a time window. Options (all on unless false): dots (weigh-ins),
  * band, labels (weight axis), goal, compare. The share picture turns some of them off.
+ * solid (off unless given): one full line, also where there is little data, as for body fat.
  */
 function chartMarkup(all, win, W, H, o) {
   const on = (k) => o[k] !== false;
@@ -1144,16 +1136,10 @@ function chartMarkup(all, win, W, H, o) {
   const { lo, hi } = weightRange(pts, goals);
   const g = chartGeometry(W, H, t0, t1, lo, hi, o.wide), steps = goalSteps(goals, g), nums = (o.wide ? wideLabels(g) : "") + (on("labels") ? goalStepLabels(steps, g) : "");
   const weekly = (t1 - t0) / DAY > WEEKLY_AFTER_DAYS;
-  if (o.thin) { // body fat: a line for each stretch with enough data, and a dot for every other measurement
-    const spread = noiseSpread(all), usual = typicalSd(all), runs = fatStretches(pts), inRun = new Set(runs.flat());
-    const lines = runs.map((x) => (!on("band") ? "" : settings.band === "certainty" ? band(x, g) : noiseBand(x, g, spread, true)) + (on("dots") ? dots(x, g) : "") + trendLine(x, g, usual)).join("");
-    const loose = pts.filter((p) => !inRun.has(p)).map((p) => `<circle class="loose" cx="${g.x(p.time)}" cy="${g.cy(p.weight)}" r="3" fill="var(--tealtx)"/>`).join("");
-    return { html: yGrid(g, on("labels")) + xLabels(g) + plotClip(g) + `<g clip-path="url(#plot)">${lines}${loose}</g>${nums}`, g, weekly: false };
-  }
   const area = !on("band") ? "" : settings.band === "certainty" ? band(pts, g) : noiseBand(pts, g, noiseSpread(all), !weekly);
   const marks = !on("dots") ? "" : weekly ? weekDots(weeklyMeans(pts), g) : dots(pts, g);
   const typical = typicalSd(all);
-  const data = area + marks + (on("compare") ? compareLine(t0, t1, g) : "") + trendLine(pts, g, typical);
+  const data = area + marks + (on("compare") ? compareLine(t0, t1, g) : "") + trendLine(pts, g, typical, o.solid);
   const html = yGrid(g, on("labels")) + xLabels(g) + goalStepLines(steps, g) + plotClip(g) + `<g clip-path="url(#plot)">${data}</g>` + nums;
   return { html, g, weekly };
 }
@@ -1430,8 +1416,9 @@ function trendPieces(pts, typical) {
 }
 
 /** The trend: fainter where it is less certain, dotted across days without weigh-ins. */
-function trendLine(pts, g, typical) {
+function trendLine(pts, g, typical, solid) {
   if (pts.length <= 1) return "";
+  if (solid) return `<polyline class="trend" points="${pts.map((p) => `${g.x(p.time)},${g.y(p.trend)}`).join(" ")}" fill="none" stroke="var(--tealtx)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`;
   return trendPieces(pts, typical).map((piece) => `<polyline class="trend" points="${piece.pts.map((p) => `${g.x(p.time)},${g.y(p.trend)}`).join(" ")}" fill="none"`
     + ` stroke="var(--tealtx)" stroke-width="3" stroke-opacity="${LEVEL_OPACITY[piece.level]}" stroke-linejoin="round"`
     + (piece.gap ? ` stroke-linecap="round" stroke-dasharray="1 7"` : ` stroke-linecap="butt"`) + `/>`).join("");
@@ -2248,7 +2235,7 @@ function windowStats(pts, t0, t1) {
 /** The chart as a standalone SVG image: CSS variables filled in, fonts set, drawn large to stay sharp. */
 function chartImage(c, win, o, W, H) {
   const cs = getComputedStyle(document.documentElement);
-  const { html } = o.fat ? chartMarkup(fatRes.points, win, W, H, { dots: o.dots, band: o.band, goal: false, compare: false, thin: fatThin(win) })
+  const { html } = o.fat ? chartMarkup(fatRes.points, win, W, H, { dots: o.dots, band: o.band, goal: false, compare: false, solid: true })
     : chartMarkup(lastRes.points, win, W, H, { dots: o.dots, band: o.band, labels: o.weight, goal: o.goal && o.weight, compare: false });
   const xml = (`<svg xmlns="http://www.w3.org/2000/svg" width="${W * 4}" height="${H * 4}" viewBox="0 0 ${W} ${H}">`
     + `<style>text{font:11.5px Roboto,system-ui,sans-serif;fill:${c.mute}}</style>${html}</svg>`)
@@ -2288,7 +2275,7 @@ const shortDate = (ms) => new Date(ms).toLocaleDateString(undefined, { day: "num
  */
 async function drawShareCard(o) {
   const c = cardColors(), fat = !!o.fat, all = (fat ? fatRes : lastRes).points, last = all[all.length - 1];
-  const win = shareWindow(all, o.period), st = windowStats(win.pts, win.t0, win.t1), thin = fat && fatThin(win), some = thin && fatStretches(win.pts).length > 0;
+  const win = shareWindow(all, o.period), st = windowStats(win.pts, win.t0, win.t1);
   const cv = document.createElement("canvas"); cv.width = CARD_W; cv.height = CARD_H;
   const ctx = cv.getContext("2d"), P = 72;
   ctx.fillStyle = c.bg; ctx.fillRect(0, 0, CARD_W, CARD_H);
@@ -2302,14 +2289,12 @@ async function drawShareCard(o) {
   const signed1 = (x) => (fat ? `${x >= 0.05 ? "+" : x <= -0.05 ? "−" : ""}${nf(Math.abs(x))} points` : kgSigned(x));
   let y = 290;
   // the big number: trend weight, or the change when the weight is hidden
-  if (fat) { // with too few measurements for a trend: about where you are, and no change
-    const inside = win.pts.filter((p) => p.time >= win.t0 && p.time <= win.t1), seen = inside.length ? inside : [last];
-    text(thin ? "Body fat, about" : "Body fat", P, y, 34, c.mute, 500);
-    const w = text(nf(thin ? seen.reduce((a, p) => a + p.weight, 0) / seen.length : last.trend), P - 8, y + 190, 210, c.ink, 700);
+  if (fat) {
+    text("Body fat", P, y, 34, c.mute, 500);
+    const w = text(nf(last.trend), P - 8, y + 190, 210, c.ink, 700);
     text("%", P + w + 14, y + 190, 80, c.mute, 500);
     y += 270;
-    if (o.stats && thin) { text(`${seen.length} ${seen.length === 1 ? "measurement" : "measurements"}, ${some ? "with a trend where there are enough" : "not enough for a trend"}`, P, y, 30, c.mute); y += 50; }
-    else if (o.stats && st) { text(`Average ${nf(st.avg)}% · Change ${signed1(st.diff)}  (${shortDate(st.from)} – ${shortDate(st.to)})`, P, y, 30, c.mute); y += 50; }
+    if (o.stats && st) { text(`Average ${nf(st.avg)}% · Change ${signed1(st.diff)}  (${shortDate(st.from)} – ${shortDate(st.to)})`, P, y, 30, c.mute); y += 50; }
   } else if (o.weight) {
     text("Trend weight", P, y, 34, c.mute, 500);
     const w = text(nf(last.trend), P - 8, y + 190, 210, c.ink, 700);
@@ -2345,13 +2330,13 @@ async function drawShareCard(o) {
     if (h > 200) {
       ctx.fillStyle = c.card; roundRect(ctx, P - 24, top, CARD_W - 2 * P + 48, h, 40); ctx.fill();
       text(`${shortDate(win.t0)} – ${shortDate(win.t1)}`, P + 12, top + 60, 30, c.mute, 500);
-      if (st && !thin) text(signed1(st.diff), CARD_W - P - 12, top + 60, 36, c.ink, 700, "right");
+      if (st) text(signed1(st.diff), CARD_W - P - 12, top + 60, 36, c.ink, 700, "right");
       const iw = CARD_W - 2 * P, ih = h - 110, W = 360, H = Math.round(360 * ih / iw);
       const img = await chartImage(c, win, o, W, H);
       ctx.drawImage(img, P, top + 90, iw, ih);
     }
   }
-  text(thin ? "Weight trend" : "Trend without the daily noise · Weight trend", CARD_W / 2, CARD_H - 46, 28, c.mute, 400, "center");
+  text("Trend without the daily noise · Weight trend", CARD_W / 2, CARD_H - 46, 28, c.mute, 400, "center");
   return cv;
 }
 
@@ -2381,7 +2366,6 @@ function renderShareControls() {
   for (const b of $("shareKind").children) b.classList.toggle("on", (b.dataset.k === "fat") === o.fat);
   const row = (k) => $("shareToggles").querySelector(`[data-opt="${k}"]`).closest("label"); // only what is about body fat
   for (const k of ["weight", "pace", "kcal", "goal"]) row(k).hidden = o.fat;
-  for (const k of ["dots", "band"]) row(k).hidden = o.fat && !fatStretches(shareWindow(fatRes.points, o.period).pts).length;
   row("dots").querySelector("span").textContent = o.fat ? "Measurements in the chart" : "Weigh-ins in the chart";
   // options that depend on others
   const dep = (k, on) => { const el = $("shareToggles").querySelector(`[data-opt="${k}"]`); el.disabled = !on; el.closest("label").classList.toggle("off", !on); };
@@ -3165,31 +3149,6 @@ function fatAt(t) {
 // The body fat chart: the weight chart's drawing, with a trend of its own
 let fatRes = null;
 const fatChart = () => settings.chart === "fat" && !!fatRes;
-const WEEK_GAP = 7 * DAY;
-/** Marks the measurements that are close enough together for a trend: 10 within 30 days, never more than a week apart. */
-function markEnough(points) {
-  for (const p of points) p.enough = false;
-  for (let i = 0; i < points.length; i++) {
-    let j = i;
-    while (j + 1 < points.length && points[j + 1].time - points[j].time <= WEEK_GAP && points[j + 1].time - points[i].time <= 30 * DAY) j++;
-    if (j - i >= 9) for (let k = i; k <= j; k++) points[k].enough = true;
-  }
-}
-/** The stretches of measurements with enough data, each to be drawn as a line of its own. */
-function fatStretches(pts) {
-  const out = [];
-  let last = null;
-  for (const p of pts) {
-    if (p.enough) { if (last && last.enough && p.time - last.time <= WEEK_GAP) out[out.length - 1].push(p); else out.push([p]); }
-    last = p;
-  }
-  return out.filter((x) => x.length > 1);
-}
-/** Is the trend missing somewhere in this window? Then a change over it means nothing. */
-function fatThin({ pts, t0, t1 }) {
-  const inside = pts.filter((p) => p.time >= t0 && p.time <= t1);
-  return !inside.length || inside.some((p) => !p.enough) || fatStretches(inside).length !== 1;
-}
 /** What the chart on the home page shows now. */
 const chartRes = () => (fatChart() ? fatRes : lastRes);
 
@@ -3210,7 +3169,6 @@ function computeFat() {
   if (settings.fat) for (const x of fats) if (!isDuplicate(kept, { t: x.t, w: x.f })) kept.push({ t: x.t, w: x.f });
   const data = toData(kept);
   fatRes = data.length >= 2 ? trendWith(settings.method, data, fatParams(data)) : null;
-  if (fatRes) markEnough(fatRes.points);
   $("chartKind").hidden = !fatRes;
   for (const b of $("chartKind").children) { const on = (b.dataset.k === "fat") === fatChart(); b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); }
   $("chart").setAttribute("aria-label", fatChart() ? "Chart of your body fat and its trend" : "Chart of your weight and trend");
