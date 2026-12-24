@@ -20,6 +20,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.time.Instant;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -151,6 +152,7 @@ final class HealthSync {
         o.put("id", r.getMetadata().getId());
         o.put("t", r.getTime().toEpochMilli());
         o.put("w", r.getWeight().getInGrams() / 1000.0);
+        if (r.getMetadata().getClientRecordId() != null) o.put("c", r.getMetadata().getClientRecordId());
         o.put("origin", r.getMetadata().getDataOrigin().getPackageName());
         return o;
     }
@@ -195,6 +197,79 @@ final class HealthSync {
             @Override
             public void onError(HealthConnectException e) { reply("onHealthDeleted", id, false); }
         });
+    }
+
+    // ---------- Many at once: weigh-ins from an import ----------
+    private static final int BATCH = 500;
+
+    /** Saves [{c, t, w}, ...], c being the client record ID; then window.onHealthSaved(how many, all saved). */
+    void insertMany(String json) {
+        List<Record> list = new ArrayList<Record>();
+        try {
+            if (!available() || !canWrite()) throw new IllegalStateException("no write access");
+            JSONArray a = new JSONArray(json);
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.getJSONObject(i);
+                Instant t = Instant.ofEpochMilli(o.getLong("t"));
+                list.add(new WeightRecord.Builder(new Metadata.Builder().setClientRecordId(o.getString("c")).build(),
+                        t, Mass.fromGrams(o.getDouble("w") * 1000.0))
+                        .setZoneOffset(ZoneId.systemDefault().getRules().getOffset(t)).build());
+            }
+        } catch (Exception e) {
+            replyMany("onHealthSaved", 0, false);
+            return;
+        }
+        insertBatch(list, 0);
+    }
+
+    private void insertBatch(final List<Record> all, final int from) {
+        if (from >= all.size()) { replyMany("onHealthSaved", from, true); return; }
+        final int to = Math.min(all.size(), from + BATCH);
+        try {
+            hcm.insertRecords(new ArrayList<Record>(all.subList(from, to)), exec, new OutcomeReceiver<InsertRecordsResponse, HealthConnectException>() {
+                @Override
+                public void onResult(InsertRecordsResponse res) { insertBatch(all, to); }
+
+                @Override
+                public void onError(HealthConnectException e) { replyMany("onHealthSaved", from, false); }
+            });
+        } catch (RuntimeException e) {
+            replyMany("onHealthSaved", from, false);
+        }
+    }
+
+    /** Deletes these record IDs; then window.onHealthRemoved(how many, all removed). */
+    void deleteMany(String json) {
+        List<RecordIdFilter> ids = new ArrayList<RecordIdFilter>();
+        try {
+            if (!available() || !canWrite()) throw new IllegalStateException("no write access");
+            JSONArray a = new JSONArray(json);
+            for (int i = 0; i < a.length(); i++) ids.add(RecordIdFilter.fromId(WeightRecord.class, a.getString(i)));
+        } catch (Exception e) {
+            replyMany("onHealthRemoved", 0, false);
+            return;
+        }
+        deleteBatch(ids, 0);
+    }
+
+    private void deleteBatch(final List<RecordIdFilter> all, final int from) {
+        if (from >= all.size()) { replyMany("onHealthRemoved", from, true); return; }
+        final int to = Math.min(all.size(), from + BATCH);
+        try {
+            hcm.deleteRecords(new ArrayList<RecordIdFilter>(all.subList(from, to)), exec, new OutcomeReceiver<Void, HealthConnectException>() {
+                @Override
+                public void onResult(Void v) { deleteBatch(all, to); }
+
+                @Override
+                public void onError(HealthConnectException e) { replyMany("onHealthRemoved", from, false); }
+            });
+        } catch (RuntimeException e) {
+            replyMany("onHealthRemoved", from, false);
+        }
+    }
+
+    private void replyMany(String callback, int n, boolean ok) {
+        js.call("window." + callback + " && window." + callback + "(" + n + ", " + ok + ")");
     }
 
     /** Calls window.<callback>(id, ok) in the page, if the page defines it. */

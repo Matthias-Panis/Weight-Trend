@@ -336,6 +336,24 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void hcInsertMany(final String json) {
+            if (health == null) return;
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() { health.insertMany(json); }
+            });
+        }
+
+        @JavascriptInterface
+        public void hcDeleteMany(final String json) {
+            if (health == null) return;
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() { health.deleteMany(json); }
+            });
+        }
+
+        @JavascriptInterface
         public void hcDelete(final String id) {
             if (health == null) return;
             runOnUiThread(new Runnable() {

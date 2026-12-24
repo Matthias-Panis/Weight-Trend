@@ -590,6 +590,16 @@ body,.page{touch-action:pan-y} /* sideways is ours: it goes to the next tab (bin
     </div>
     <div class="row"><button class="sec dng" id="wipe" type="button">Delete all weigh-ins</button></div>
   </section>
+  <section id="toHc" hidden>
+    <h2>Save to Health Connect</h2>
+    <p class="note" id="toHcText"></p>
+    <button class="pri" id="toHcBtn" type="button">Save</button>
+  </section>
+  <section id="fromHc" hidden>
+    <h2>Saved from an import</h2>
+    <p class="note" id="fromHcText"></p>
+    <div class="row"><button class="sec dng" id="fromHcBtn" type="button">Remove from Health Connect</button></div>
+  </section>
 </div>
 
 <div class="page" id="page-debug" hidden>
@@ -1566,7 +1576,7 @@ function parseCsv(txt) {
   const out = [];
   for (const raw of txt.split(/\r?\n/)) {
     const m = parseCsvLine(raw.trim());
-    if (m) out.push({ id: newId() + out.length, t: m.t, w: m.w });
+    if (m) out.push({ id: newId() + out.length, ...m });
   }
   return out;
 }
@@ -1576,8 +1586,10 @@ function parseCsvLine(line) {
   if (!line) return null;
   const m = line.match(/^"?(\S+?(?:[ T]\d{1,2}:\d{2}(?::\d{2})?)?)"?\s*[,;\t ]\s*"?(\d+(?:[.,]\d+)?)"?/);
   if (!m) return null;
-  const t = Date.parse(normalizeDate(m[1]).replace(" ", "T")); const w = num(m[2]);
-  return Number.isFinite(t) && validWeight(w) ? { t, w } : null;
+  const ds = normalizeDate(m[1]);
+  const t = Date.parse(ds.replace(" ", "T")); const w = num(m[2]);
+  if (!Number.isFinite(t) || !validWeight(w)) return null;
+  return /\d:\d/.test(m[1]) ? { t, w } : { t, w, day: true }; // day: the time is made up
 }
 
 /** dd/mm/yyyy → yyyy-mm-dd, and a date without time gets 07:00. */
@@ -2061,6 +2073,7 @@ function fillPage(name) {
   if (name === "debug") renderDebug();
   if (name === "predict") renderPredictions();
   if (name === "more") renderAbout();
+  if (name === "data") renderToHealth();
 }
 
 function closePage() {
@@ -2653,7 +2666,7 @@ function saveEdit(id, t, w) {
   const before = items.map((x) => ({ ...x })), hiddenBefore = settings.hidden.slice();
   const fresh = { id: newId(), t, w, src: "local" };
   let where = "";
-  if (m.src !== "hc") { m.t = t; m.w = w; }
+  if (m.src !== "hc") { m.t = t; m.w = w; delete m.day; }
   else {
     items = items.filter((x) => x.id !== id);
     if (m.origin === OWN && hcState === "granted") Android.hcDelete(m.hcId);
@@ -2718,10 +2731,13 @@ function importCsvText(text) {
   const add = parseCsv(text || "");
   if (!add.length) { toast("No weigh-ins found. Expected: date, weight per line."); return false; }
   const seen = new Set(items.map((m) => m.t));
-  const fresh = add.filter((m) => !seen.has(m.t));
+  // a line without a time only fills a day that has no weigh-in yet
+  const days = new Set([...items.map((m) => dayKey(m.t)), ...(hcDays || [])]);
+  const fresh = add.filter((m) => !seen.has(m.t) && !(m.day && days.has(dayKey(m.t))));
   const before = items.slice();
   items = items.concat(fresh); commit();
   toast(fresh.length ? `${fresh.length} weigh-ins imported.` : "All these weigh-ins were already here.", fresh.length ? "Undo" : "", () => { items = before; commit(); });
+  hcSync();
   return true;
 }
 
@@ -2958,6 +2974,8 @@ function bindEvents() {
   $("imp").addEventListener("click", importCsv);
   $("exp").addEventListener("click", exportCsv);
   $("wipe").addEventListener("click", wipeLocal);
+  $("toHcBtn").addEventListener("click", onToHealth);
+  $("fromHcBtn").addEventListener("click", removeImported);
   $("hcBtn").addEventListener("click", hcConnect);
   $("histBtn").addEventListener("click", hcAllowHistory);
   $("fatYes").addEventListener("click", askFat);
@@ -2992,6 +3010,10 @@ let hcState = readHcStatus() || "unsupported";
 const readHistoryStatus = () => (window.Android && Android.hcHistory ? Android.hcHistory() : "unsupported");
 let histState = readHistoryStatus();
 let syncing = false, justInserted = 0;
+/** Days with a weigh-in in Health Connect from any app, also hidden ones. Null until read with access to past data. */
+let hcDays = null;
+let hcImported = []; // the records this app saved from an import
+let readingPast = false, saveWanted = false, hcBusy = false;
 const hcConnected = () => hcState === "granted" || hcState === "readonly";
 
 function hcRender() {
@@ -3011,7 +3033,75 @@ function hcRender() {
   $("menuDot").hidden = !needsAction;
   $("navHealthDot").hidden = !needsAction;
   if (currentPage === "debug") renderDebug();
+  renderToHealth();
 }
+
+// ---------- Imported weigh-ins to Health Connect ----------
+const weighIns = (n) => `${n} ${n === 1 ? "weigh-in" : "weigh-ins"}`;
+/** Weigh-ins only in this app, on days without any weigh-in in Health Connect. */
+const missingInHealth = () => (hcDays ? items.filter((m) => m.src !== "hc" && !m.pending && m.t <= Date.now() && !hcDays.has(dayKey(m.t))) : []);
+/** The same weigh-in always gets the same ID, so saving it again replaces it instead of adding a second one. */
+const importId = (m) => { const d = new Date(m.t); return `import-${dayKey(m.t)}${m.day ? "" : `T${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`}`; };
+
+/** What the button does now: connect, past (allow past data), wait or save. */
+function toHealthStep() {
+  if (hcState !== "granted") return "connect";
+  if (histState !== "granted") return "past";
+  return hcBusy || saveWanted || !hcDays ? "wait" : "save";
+}
+
+function renderToHealth() {
+  const can = !!(window.Android && Android.hcInsertMany) && hcState !== "unsupported" && histState !== "unsupported";
+  const local = items.filter((m) => m.src !== "hc" && !m.pending).length, n = missingInHealth().length, step = toHealthStep();
+  $("toHc").hidden = !can || !local || (step === "save" && !n);
+  $("toHcText").textContent = {
+    connect: `${weighIns(local)} only in this app. Allow the app to read and save your weight to add them to Health Connect.`,
+    past: "First allow access to past data. Without it, the app can't see which older days Health Connect already has.",
+    wait: hcBusy ? "Working on it…" : "Checking which days Health Connect already has…",
+    save: `${weighIns(n)} on days that have none in Health Connect yet. Days that already have one are skipped.`,
+  }[step];
+  $("toHcBtn").textContent = { connect: "Allow access", past: "Allow past data", wait: "One moment…", save: `Save ${weighIns(n)}` }[step];
+  $("toHcBtn").disabled = step === "wait";
+  $("fromHc").hidden = !can || !hcImported.length;
+  $("fromHcText").textContent = `${weighIns(hcImported.length)} saved to Health Connect from an import. If you remove them there, they stay in this app.`;
+  $("fromHcBtn").disabled = hcBusy || hcState !== "granted";
+}
+
+function onToHealth() {
+  const step = toHealthStep();
+  if (step === "connect") hcConnect();
+  if (step === "past") hcAllowHistory();
+  if (step !== "save") return;
+  saveWanted = true; hcSync(); renderToHealth(); // look once more what is there, then save
+}
+
+function saveMissing() {
+  saveWanted = false;
+  const list = missingInHealth();
+  if (!list.length) { toast("Health Connect already has all these days."); renderToHealth(); return; }
+  hcBusy = true; renderToHealth();
+  Android.hcInsertMany(JSON.stringify(list.map((m) => ({ c: importId(m), t: m.t, w: m.w }))));
+}
+window.onHealthSaved = (n, ok) => {
+  hcBusy = false; syncing = false; justInserted += n; hcSync(); renderToHealth();
+  toast(ok ? `${weighIns(n)} saved to Health Connect.` : `Saving stopped after ${weighIns(n)}. The rest is kept in the app, so you can try again.`);
+};
+
+/** Takes exactly the records of an import out of Health Connect; they stay in the app. */
+function removeImported() {
+  hcBusy = true; renderToHealth();
+  Android.hcDeleteMany(JSON.stringify(hcImported.map((r) => r.id)));
+}
+window.onHealthRemoved = (n, ok) => {
+  hcBusy = false; syncing = false;
+  // keep them all here; the sync drops the ones that are still in Health Connect
+  const hidden = new Set(settings.hidden), gone = new Set(hcImported.map((r) => r.id));
+  const back = hcImported.filter((r) => !hidden.has(r.id)).map((r, i) => ({ id: newId() + i, t: r.t, w: r.w, src: "local", ...(r.c.includes("T") ? {} : { day: true }) }));
+  items = items.filter((m) => !gone.has(m.hcId)).concat(back);
+  justInserted += hcImported.length - n; // not new, only still there
+  hcDays = null; hcImported = []; commit(); hcSync(); renderToHealth();
+  toast(ok ? `${weighIns(n)} removed from Health Connect. They are still in this app.` : `Removing stopped after ${weighIns(n)}. Try again.`);
+};
 
 // ---------- Body fat (optional) ----------
 // settings.fat: true or false once you chose, undefined while you were not asked yet
@@ -3152,8 +3242,8 @@ function hcNoteText(on) {
 }
 
 function hcSync() {
-  if (!hcConnected() || syncing) return;
-  syncing = true; hcRender(); Android.hcSync();
+  if (!hcConnected() || syncing || hcBusy) return;
+  syncing = true; readingPast = histState === "granted"; hcRender(); Android.hcSync();
   if (settings.fat && Android.hcFatSync) Android.hcFatSync();
 }
 
@@ -3188,22 +3278,27 @@ function withoutDuplicates(list) {
   return kept;
 }
 
-/** Local weigh-ins, minus those already in Health Connect (same weight within 30 minutes). */
+/** Local weigh-ins, minus those already in Health Connect (same weight within 30 minutes, or for one without a time: any that day). */
 function localNotInHealth(hc) {
-  return items.filter((m) => m.src !== "hc" && !hc.some((h) => Math.abs(h.t - m.t) < 30 * 60000 && Math.abs(h.w - m.w) < 0.11));
+  const days = new Set(hc.map((h) => dayKey(h.t)));
+  return items.filter((m) => m.src !== "hc" && !(m.day && days.has(dayKey(m.t))) && !hc.some((h) => Math.abs(h.t - m.t) < 30 * 60000 && Math.abs(h.w - m.w) < 0.11));
 }
 
 window.onHealthData = (list) => {
   syncing = false;
+  if (hcBusy) return; // from before the saving or removing; a new sync follows
+  hcDays = readingPast && list.length < 100000 ? new Set(list.map((r) => dayKey(r.t))) : null;
+  hcImported = list.filter((r) => r.origin === OWN && (r.c || "").startsWith("import-"));
   const hc = toHealthItems(list);
   const before = items.filter((m) => m.src === "hc").length;
   items = localNotInHealth(hc).concat(hc);
   settings.lastSync = Date.now(); persist(); render(); hcRender();
   const added = hc.length - before - justInserted; justInserted = 0;
   if (added > 0) toast(`${added} new ${added === 1 ? "weigh-in" : "weigh-ins"} from Health Connect.`);
+  if (saveWanted) saveMissing();
 };
-window.onHealthError = (msg) => { syncing = false; logError(`Health Connect: ${msg}`); hcRender(); toast(msg); };
-window.onHealthStatus = (st) => { hcState = st; histState = readHistoryStatus(); hcRender(); if (hcConnected()) hcSync(); else toast("No access to your weight in Health Connect."); };
+window.onHealthError = (msg) => { syncing = false; saveWanted = false; logError(`Health Connect: ${msg}`); hcRender(); toast(msg); };
+window.onHealthStatus = (st) => { hcState = st; histState = readHistoryStatus(); hcDays = null; syncing = false; hcRender(); if (hcConnected()) hcSync(); else toast("No access to your weight in Health Connect."); };
 window.onHealthInserted = (localId, ok) => {
   const m = items.find((x) => x.id === localId);
   if (m) delete m.pending;
@@ -3214,13 +3309,13 @@ window.onHealthDeleted = (id, ok) => { if (!ok) { toast("Deleting from Health Co
 /** A CSV shared from another app (or opened with this one): import it on the home page. */
 window.onSharedCsv = (text) => {
   if (currentPage) { $(`page-${currentPage}`).hidden = true; currentPage = null; showHome(true); markTab("home"); }
-  importCsvText(text);
+  if (importCsvText(text) && hcState !== "unsupported") openPage("data"); // to save them to Health Connect
 };
 window.onAppResume = () => {
   applyThemeColors();
   applyAnimScale(); // the speed may have been changed in Settings meanwhile
   const st = readHcStatus() || hcState, hist = readHistoryStatus();
-  if (st !== hcState || hist !== histState) { hcState = st; histState = hist; hcRender(); }
+  if (st !== hcState || hist !== histState) { hcState = st; histState = hist; hcDays = null; syncing = false; hcRender(); }
   checkFat();
   hcSync();
 };
